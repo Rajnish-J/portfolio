@@ -448,8 +448,12 @@ export async function createLandscape(
         lit.copy(sun)
         stands.forEach((one) => one.cast(sun, span + 1))
       }
-      if (thinned.now > thinned.goal) {
-        thinned.now = Math.max(thinned.goal, thinned.now - 0.004)
+      if (thinned.now !== thinned.goal) {
+        // those now within reach have to be found before they can fade in
+        if (thinned.now < thinned.goal) seen.eye.x = 1e9
+        const short = thinned.goal - thinned.now
+        thinned.now =
+          Math.abs(short) < 0.004 ? thinned.goal : thinned.now + Math.sign(short) * 0.004
         stands.forEach((one) => one.thin(thinned.now))
       }
       camera.getWorldDirection(ahead)
@@ -473,7 +477,7 @@ export async function createLandscape(
       stands.forEach((one) => one.look(view))
       away.show()
     },
-    /* Draw small plants only to this share of the usual distance, drawing in a little at a time. */
+    /* Draw small plants only to this share of the usual distance, moving there a little at a time. */
     thin(share: number) {
       thinned.goal = share
     },
