@@ -10,7 +10,6 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  SphereGeometry,
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -19,43 +18,10 @@ import type { Palette } from './palette'
 import { LANDMARKS, groundY, headingAt, mix, paced, rnd, roadPoint, smooth } from './path'
 import { mossy } from './shader'
 import { Masonry } from './stonework'
+import { visage } from './visage'
 
 const HALF = 4.4, // pillar centres either side of the road
   SPRING = 8.05 // underside of the lintel
-
-/* A carved face about two units tall, looking toward -x. */
-function mask(stone: Masonry, eyes: BufferGeometry[], frame: Matrix4) {
-  const m = stone.within(frame)
-  const front = (
-    w: number,
-    h: number,
-    y: number,
-    z: number,
-    out: number,
-    shade = 1,
-    roll = 0,
-    deep = 0.3,
-  ) => m.block([deep, h, w], [-out, y, z], { turn: [roll, 0, 0], wear: 0.03, shade })
-  front(1.5, 1.9, 0, 0, 0)
-  front(1.24, 0.3, 0.42, 0, 0.17, 1.06) // brow
-  for (const side of [-1, 1]) {
-    front(0.44, 0.34, 0.13, side * 0.34, 0.03, 0.32) // socket
-    front(0.4, 0.13, 0.33, side * 0.36, 0.24, 1.1, side * 0.24) // frown
-    front(0.34, 0.26, -0.22, side * 0.44, 0.13, 1.04) // cheek
-    front(0.26, 0.62, 0, side * 0.86, -0.02, 0.92) // ear
-    front(0.3, 0.3, -0.38, side * 0.88, 0.04, 1.08, 0.78) // ear stone
-    const eye = new SphereGeometry(0.1, 10, 8).scale(0.6, 0.8, 1.15)
-    eyes.push(eye.translate(-0.17, 0.12, side * 0.34).applyMatrix4(frame))
-  }
-  front(0.3, 0.62, 0, 0, 0.26, 1.08) // nose
-  front(0.46, 0.17, -0.27, 0, 0.27, 1.02)
-  front(0.98, 0.42, -0.62, 0, 0.03, 0.3) // mouth
-  front(1.06, 0.11, -0.41, 0, 0.17, 1.05)
-  front(0.94, 0.12, -0.85, 0, 0.17, 1.05)
-  for (const z of [-0.33, -0.11, 0.11, 0.33]) front(0.16, 0.24, -0.55, z, 0.12, 1.15)
-  for (let i = -2; i <= 2; i++)
-    front(0.34, 0.74 - Math.abs(i) * 0.1, 1.2 - Math.abs(i) * 0.13, i * 0.37, 0.06, 0.95, i * 0.2)
-}
 
 export function createGateway(green: Green) {
   const group = new Group()
@@ -69,7 +35,13 @@ export function createGateway(green: Green) {
   }
 
   const stone = new Masonry(),
+    carved: BufferGeometry[] = [],
     eyes: BufferGeometry[] = []
+  const face = (x: number, y: number, z: number, wide: number, tall: number) => {
+    const one = visage(new Matrix4().makeTranslation(x, y, z).scale(new Vector3(wide, tall, wide)))
+    carved.push(one.face)
+    eyes.push(one.eyes)
+  }
   const slack = (i: number, by: number) => (rnd(i) - 0.5) * by
   for (const side of [-1, 1]) {
     const z = side * HALF,
@@ -96,11 +68,7 @@ export function createGateway(green: Green) {
     }
     stone.block([1.95, 0.36, 1.95], [0, SPRING - 0.5, z], { wear: 0.06, shade: 1.05 })
     stone.block([2.25, 0.34, 2.25], [0, SPRING - 0.14, z], { wear: 0.08, shade: 1.08 })
-    mask(
-      stone,
-      eyes,
-      new Matrix4().makeTranslation(-0.82, 3.9, z).scale(new Vector3(0.8, 0.8, 0.8)),
-    )
+    face(-0.6, 3.95, z, 0.62, 0.8)
     // what is left of the wall it once stood in
     for (let c = 0; c < 4; c++) {
       const at = side * (HALF + 1.75 + c * 1.25)
@@ -141,11 +109,8 @@ export function createGateway(green: Green) {
       turn: [slack(z * 3, 0.1), slack(z * 7, 0.3), 0],
       wear: 0.16,
     })
-  mask(
-    stone,
-    eyes,
-    new Matrix4().makeTranslation(-0.95, SPRING + 1.42, 0).scale(new Vector3(1.28, 1.28, 1.28)),
-  )
+  stone.block([1.1, 2, 2.3], [-0.15, SPRING + 2, 0], { wear: 0.12, shade: 0.9 })
+  face(-0.78, SPRING + 1.36, 0, 1.12, 1.16)
   // and the pieces that came down
   for (let i = 0; i < 11; i++) {
     const side = i % 2 ? 1 : -1
@@ -161,9 +126,9 @@ export function createGateway(green: Green) {
   }
 
   const moss = { value: new Color() }
-  const rock = new MeshLambertMaterial({ vertexColors: true, flatShading: true })
+  const rock = new MeshLambertMaterial({ vertexColors: true })
   mossy(rock, moss)
-  const walls = new Mesh(stone.build(), rock)
+  const walls = new Mesh(mergeGeometries([stone.build(), ...carved]), rock)
   walls.castShadow = walls.receiveShadow = true
   const lamp = new MeshBasicMaterial()
   group.add(walls, new Mesh(mergeGeometries(eyes), lamp))
