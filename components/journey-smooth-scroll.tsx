@@ -21,6 +21,12 @@ export function jumpTo(top: number) {
   else window.scrollTo({ top, behavior: 'instant' })
 }
 
+/* Keep the page where it is while something is open over it, and let it go again. */
+export function holdScroll(held: boolean) {
+  if (held) active?.stop()
+  else active?.start()
+}
+
 export function JourneySmoothScroll() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return

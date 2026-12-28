@@ -5,7 +5,9 @@
    a walking pace, and it is the traveller's own time that brings each stop's board down. When the
    reader gets too far ahead to be walked to, mist closes and opens on the traveller already there.
    Text is ordinary HTML and is there from the first paint; three.js loads after it, and the
-   original 2D scene stands in wherever WebGL or motion is unavailable. */
+   original 2D scene stands in wherever WebGL or motion is unavailable.
+
+   At each camp a real button follows the fire about the screen, and opens the paper left there. */
 
 import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import dynamic from 'next/dynamic'
@@ -23,7 +25,9 @@ import {
   type Beat,
   type Emblem,
 } from '@/lib/journey-beats'
-import { jumpTo } from '@/components/journey-smooth-scroll'
+import { JourneyPaper } from '@/components/journey-paper'
+import { holdScroll, jumpTo } from '@/components/journey-smooth-scroll'
+import { checkpoints, type CampName } from '@/lib/journey-checkpoints'
 import { CUES, TOTAL } from '@/lib/journey-motion'
 import { progressForT, warp } from '@/lib/journey-pacing'
 import type { JourneyWorld } from '@/lib/journey-3d/world'
@@ -51,6 +55,8 @@ const TODAY = today.at + fadeIn(today) + 0.3 // its words fully up
 const VEIL = 0.4 // seconds for the mist to close; it takes twice that to open
 const TOO_FAR = 9 // seconds of story the reader can be ahead before the mist brings the traveller on
 const RACING = 2.5 // story seconds a second: faster than this, and they would only be left again
+const CAMPS = Object.keys(checkpoints) as CampName[]
+const TAG = 88 // half the width of a camp's tag and a little over, in pixels: how near an edge it goes
 const STEPS_SHORT = 0.9 // and how far short of them the traveller is set down, to walk the last of it
 
 function supportsWebGL() {
@@ -150,6 +156,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const veilRef = useRef<HTMLDivElement>(null)
   const todayRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
+  const campRefs = useRef<Partial<Record<CampName, HTMLButtonElement | null>>>({})
+  const paperRefs = useRef<Partial<Record<CampName, HTMLDialogElement | null>>>({})
   const mistRef = useRef<'clear' | 'closing' | 'closed' | 'opening'>('clear')
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
@@ -161,6 +169,19 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
     let world: JourneyWorld | null = null
     let gone = false
     const cleanups: (() => void)[] = []
+    const onCamp = (name: CampName, x: number, y: number, shown: boolean) => {
+      const tag = campRefs.current[name]
+      if (!tag) return
+      if (tag.dataset.shown !== String(shown)) {
+        tag.dataset.shown = String(shown)
+        // so that the paper is there by the time it is asked for
+        if (shown) new Image().src = '/journey/paper.webp'
+      }
+      if (!shown) return
+      const lean = Math.min(Math.max(x, TAG), canvas.clientWidth - TAG) - x
+      tag.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+      tag.style.setProperty('--lean', `${lean.toFixed(1)}px`)
+    }
 
     const begin = async () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !supportsWebGL())
@@ -172,6 +193,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         heavy,
         // the mist is the scene's own sky, whatever the weather is doing
         onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
+        onCamp,
       })
       if (gone) return w.dispose()
       world = worldRef.current = w
@@ -321,6 +343,17 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
     todayRef.current?.focus({ preventScroll: true })
   }
 
+  /* While a paper is open the page stays where it is, and the scene waits behind it. */
+  const openPaper = (name: CampName) => {
+    paperRefs.current[name]?.showModal()
+    holdScroll(true)
+    worldRef.current?.stop()
+  }
+  const closePaper = () => {
+    holdScroll(false)
+    worldRef.current?.start()
+  }
+
   if (flat)
     return (
       <>
@@ -337,6 +370,22 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         <button ref={skipRef} type="button" className="j3d-skip" onClick={skipToToday}>
           Skip to today <ArrowDown size={15} aria-hidden="true" />
         </button>
+        {CAMPS.map((name) => (
+          <button
+            key={name}
+            ref={(el) => {
+              campRefs.current[name] = el
+            }}
+            type="button"
+            className="j3d-camp"
+            aria-haspopup="dialog"
+            onClick={() => openPaper(name)}
+          >
+            <span>
+              Read the scroll<span className="sr-only">: {checkpoints[name].title}</span>
+            </span>
+          </button>
+        ))}
         <div className="j3d-type">
           <div className="j3d-sill" data-at={-9} data-out={1.6} />
           {beats.map((b) => (
@@ -365,6 +414,17 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         </div>
         <div ref={veilRef} className="j3d-veil" aria-hidden="true" />
       </div>
+      {CAMPS.map((name) => (
+        <JourneyPaper
+          key={name}
+          id={`paper-${name}`}
+          paper={checkpoints[name]}
+          ref={(el) => {
+            paperRefs.current[name] = el
+          }}
+          onClose={closePaper}
+        />
+      ))}
     </section>
   )
 }

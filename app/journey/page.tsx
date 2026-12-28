@@ -16,7 +16,7 @@ const carved = localFont({
   variable: '--j-carved',
   display: 'swap',
 })
-/* only the 2D scene uses it, and only where that has to stand in */
+/* the papers at the campfires, and the 2D scene where that has to stand in */
 const serif = localFont({
   src: [
     { path: './fonts/instrument-serif-latin.woff2', weight: '400', style: 'normal' },

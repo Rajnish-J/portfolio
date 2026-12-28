@@ -22,5 +22,9 @@ the palette in `lib/journey-3d/palette.ts` still decides the colour.
 | `sky-dusk`                    | Poly Haven `belfast_sunset_puresky`                                    |
 | `leaves`, `leaves-cut`        | ambientCG `LeafSet002`, `004`, `017`–`019`, `022`–`024`, `Foliage001`, `006`, `008` |
 
+`../paper.webp`, the paper at the campfires, is ambientCG `Paper006` with its edges torn and burnt.
+The middle of it repeats both ways and each edge along its length, so `.j3d-paper` can frame a sheet
+of any size with it.
+
 The `-n` files hold the lean of the surface in red and green and its height in blue. `leaves-cut` is
 the outline of `leaves`: the two are joined when they load (`lib/journey-3d/surfaces.ts`).
