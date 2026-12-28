@@ -19,6 +19,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { assembly } from './assembly'
 import type { Palette } from './palette'
 import { clamp01, roadPoint, smooth } from './path'
+import { grained, worn } from './shader'
 import { STOPS, type Stop } from './stops'
 
 /* Set down at its stop, facing along the road and then `turn` further round. `settle` is how far
@@ -50,6 +51,11 @@ export function createKeepsakes() {
     shell = new MeshLambertMaterial(),
     screen = new MeshBasicMaterial(),
     text = new MeshBasicMaterial({ side: DoubleSide })
+  grained(timber, { size: 0.55 })
+  grained(willow, { size: 0.5, strength: 0.4 })
+  worn(leather)
+  worn(frame, 0.22)
+  worn(shell, 0.16)
 
   /* ---------- the bicycle, against a bit of fence ---------- */
   const bicycle = new Group()

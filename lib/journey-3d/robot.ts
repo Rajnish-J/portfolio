@@ -25,6 +25,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { assembly } from './assembly'
 import type { Palette } from './palette'
+import { worn } from './shader'
 import { gustAt, wind } from './wind'
 import {
   BRIDGE_HALF,
@@ -51,6 +52,8 @@ export function robotMaterials() {
     dark = new MeshLambertMaterial(),
     warm = new MeshLambertMaterial({ side: DoubleSide }),
     bristle = new MeshLambertMaterial({ flatShading: true })
+  worn(shell, 0.2) // scuffed
+  worn(metal, 0.3)
   return {
     shell,
     metal,

@@ -32,7 +32,7 @@ import { assembly } from './assembly'
 import { inView, setDown } from './keepsakes'
 import type { Palette } from './palette'
 import { mix, smooth } from './path'
-import { mossy } from './shader'
+import { gilded, grained, mossy, worn } from './shader'
 import { Masonry } from './stonework'
 import { STOPS } from './stops'
 import { softDisc } from './water'
@@ -112,6 +112,10 @@ export function createWaypoints() {
     lamp = new MeshBasicMaterial()
   const moss = { value: new Color() }
   mossy(stone, moss)
+  grained(timber, { size: 0.6 })
+  worn(canvas, 0.2)
+  worn(cloth, 0.2)
+  gilded(gold, { size: 1.3 })
   const disc = softDisc()
 
   /* ---------- the first desk ---------- */

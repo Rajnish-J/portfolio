@@ -165,6 +165,53 @@ export function grained(
   })
 }
 
+/* Old gold: what sky and land it still reflects, a spark of the sun, and tarnish over the rest. `sun` is the shader's
+   word for how much of the sun reaches it. */
+export function gilded(
+  material: Material,
+  { size = 7, sun = '1.0' }: { size?: number; sun?: string } = {},
+) {
+  patch(material, `gilded${size}${sun}`, (shader) => {
+    shader.uniforms.uGrain = surfaces.grain
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vFace = mat3(modelMatrix) * normal;`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;\nuniform sampler2D uGrain;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec4 wear = texture2D(uGrain, vec2(vAt.x + vAt.z, vAt.y * 0.4) / ${size.toFixed(1)});
+        float worn = smoothstep(0.42, 0.7, wear.r * 0.45 + wear.a * 0.4 + wear.g * 0.15);
+        vec3 gold = diffuseColor.rgb;
+        diffuseColor.rgb = mix(gold, vec3(dot(gold, vec3(0.4))) * vec3(0.72, 0.86, 0.74), worn * 0.8);`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{ vec3 way = normalize(vAirWay), n = normalize(vFace + (wear.rgb - 0.5) * 0.24);
+          vec3 back = reflect(way, n);
+          vec3 seen = mix(gold * 0.25, mix(fogColor * fogColor, vec3(0.75, 0.86, 1.0), 0.35),
+            smoothstep(-0.25, 0.55, back.y));
+          float spark = pow(max(dot(back, uSunWay), 0.0), 26.0);
+          float shine = 1.0 - worn * 0.85;
+          outgoingLight += gold * shine * (seen * 0.75
+          #if NUM_DIR_LIGHTS > 0
+            + directionalLights[0].color * spark * 0.55 * ${sun}
+          #endif
+          ); }
+        #include <opaque_fragment>`,
+      )
+  })
+}
+
 /* Cloth and leather that have been out in all weathers: faded where they stand proud, and never
    one colour all over. Laid on as `grained` is, by where on the thing each point of it lies. */
 export function worn(material: Material, amount = 0.3) {
