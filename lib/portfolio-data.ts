@@ -292,6 +292,13 @@ export const journey = [
       'Developed an Enterprise AI Platform with account management, usage analytics, executive dashboards, and a Skills & Agents Marketplace.',
       'Led the Next.js architecture migration and conducts internal knowledge-sharing on AI-assisted development practices across teams.',
     ],
+    results: [
+      {
+        value: 'Built',
+        label: 'an Enterprise AI Platform & Agents Marketplace',
+      },
+      { value: 'Led', label: 'the Next.js architecture migration' },
+    ],
   },
   {
     id: 'trainee',
@@ -306,6 +313,11 @@ export const journey = [
       'Re-architected InfraGenie into infra0, a public SaaS product, with a landing site and documentation platform for go-to-market.',
       'Built the Claude Code Analytics & Marketplace platform, a business-facing agent workflow orchestrator, and a VS Code extension for in-IDE agent workflows.',
       'Delivered RiskGuard AI, a document-driven underwriting platform that cut review time by roughly 90–98%.',
+    ],
+    results: [
+      { value: '~70%', label: 'less cloud spend, with InfraGenie' },
+      { value: '~80%', label: 'faster access approvals, with InfraGenie' },
+      { value: '90–98%', label: 'less review time, with RiskGuard AI' },
     ],
   },
   {

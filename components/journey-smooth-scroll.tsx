@@ -12,11 +12,21 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 
+let active: Lenis | null = null
+
+/* Go to `top` at once. Through Lenis when it is running, or it would finish the glide it is in
+   the middle of and pull the page back. */
+export function jumpTo(top: number) {
+  if (active) active.scrollTo(top, { immediate: true, force: true })
+  else window.scrollTo({ top, behavior: 'instant' })
+}
+
 export function JourneySmoothScroll() {
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const lenis = new Lenis({ lerp: 0.1 }) // touch stays native; syncTouch feels wrong on mobile
+    active = lenis
     const onScroll = () => ScrollTrigger.update()
     lenis.on('scroll', onScroll)
 
@@ -31,6 +41,7 @@ export function JourneySmoothScroll() {
       gsap.ticker.remove(raf)
       gsap.ticker.lagSmoothing(500, 33) // gsap's default
       lenis.destroy()
+      active = null
     }
   }, [])
 
