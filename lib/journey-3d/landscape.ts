@@ -153,7 +153,7 @@ function wildsAt(s: number) {
 }
 
 type Kind = {
-  grow: ((seed: number) => BufferGeometry)[]
+  grow: ((seed: number, heavy: boolean) => BufferGeometry)[]
   count: number
   layer: 'canopy' | 'palms' | 'floor'
   verge: number // nearest it comes to the middle of the road; the canopy asks WILDS
@@ -169,7 +169,7 @@ const many = (n: number, make: (seed: number) => BufferGeometry) =>
 
 const KINDS: Kind[] = [
   {
-    grow: [11, 13.5, 16].map((h) => (seed) => canopyTree(seed, h)),
+    grow: [11, 13.5, 16].map((h) => (seed, heavy) => canopyTree(seed, h, heavy ? 24 : 18)),
     count: 900,
     layer: 'canopy',
     verge: 0,
@@ -324,8 +324,9 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
     q = new Quaternion(),
     at = new Vector3(),
     hue = new Color()
+  const stands: InstancedMesh[] = []
   KINDS.forEach((kind, k) => {
-    const geometries = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3))
+    const geometries = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3, heavy))
     const batches = new Map<string, { variant: number; list: Matrix4[]; hues: Color[] }>()
     const count = Math.round(kind.count * (heavy ? 1 : 0.36))
     for (let n = 0; n < count; n++) {
@@ -361,17 +362,22 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       batch.hues.push(hue.setRGB(b * mix(0.88, 1.14, rnd(i * 2.9)), b, b * 0.94).clone())
     }
     batches.forEach(({ variant, list, hues }) => {
+      // the camera looks up the road: nearest first, so what they hide is never worked out
+      const nearest = list
+        .map((_, i) => i)
+        .sort((a, b) => list[a].elements[12] - list[b].elements[12])
       const plants = new InstancedMesh(geometries[variant], green.material, list.length)
       plants.customDepthMaterial = green.shadow
-      list.forEach((m, i) => {
-        plants.setMatrixAt(i, m)
-        plants.setColorAt(i, hues[i])
+      nearest.forEach((from, i) => {
+        plants.setMatrixAt(i, list[from])
+        plants.setColorAt(i, hues[from])
       })
       plants.computeBoundingSphere()
       plants.boundingSphere!.radius += 2 // room to blow about in
       plants.castShadow = kind.shadow
       plants.receiveShadow = true
       group.add(plants)
+      stands.push(plants)
     })
   })
 
@@ -405,6 +411,13 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
 
   return {
     group,
+    /* Leave out whatever the mist hides altogether. */
+    update(eye: Vector3, far: number) {
+      stands.forEach((one) => {
+        const { center, radius } = one.boundingSphere!
+        one.visible = center.distanceTo(eye) - radius < far
+      })
+    },
     paint(p: Palette) {
       ground.mesh.material.color.set(p.ground)
       ground.trail.value.set(p.trail)

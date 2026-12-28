@@ -27,7 +27,7 @@ Nearly all visual styling lives in [app/globals.css](app/globals.css) as hand-wr
 
 Tailwind v4 and shadcn are installed but barely used. `@theme inline` (globals.css:27) maps CSS custom properties into Tailwind tokens, and [components/ui/button.tsx](components/ui/button.tsx) is generated shadcn scaffolding that nothing imports — `.button`/`.button-dark`/`.button-light` CSS classes are used instead. `cn()` in [lib/utils.ts](lib/utils.ts) is likewise only used by that unused button.
 
-One thing to know before editing `globals.css`: it is ~1900 Prettier-formatted lines grouped loosely by page area, and **many selectors are defined more than once** — a base rule, a `.dark` override, and one or more media-query variants, often far apart in the file. Later rules win by source order, so `grep` every occurrence of a selector and work out which one actually applies before editing the first match you find.
+One thing to know before editing `globals.css`: it is ~3600 Prettier-formatted lines grouped loosely by page area, and **many selectors are defined more than once** — a base rule, a `.dark` override, and one or more media-query variants, often far apart in the file. Later rules win by source order, so `grep` every occurrence of a selector and work out which one actually applies before editing the first match you find.
 
 Design tokens are the `--background/--foreground/--muted/--line/--green/--paper/--dark` custom properties on `:root` and `.dark` (globals.css:5, globals.css:17). Note: `--font-sans: 'DM Sans'` / `--font-mono: 'IBM Plex Mono'` are declared but never actually loaded (no `next/font`, no stylesheet link), so the site renders in the system fallbacks.
 
@@ -39,7 +39,7 @@ No theme provider or context. [components/theme-bootstrap.tsx](components/theme-
 
 [lib/portfolio-data.ts](lib/portfolio-data.ts) is the single source for `projects`, `journey`, `posts`, and `postBodies`. The dynamic routes `app/projects/[slug]` and `app/blog/[slug]` derive `generateStaticParams` from those arrays and 404 on unknown slugs, so adding a project or post is a data-file edit only.
 
-Caveat: [app/page.tsx](app/page.tsx#L28-L42) defines its own local `skills` and `journey` arrays whose roles and dates **differ** from `lib/portfolio-data.ts`'s `journey`. The homepage timeline and the `/journey` scroll scene do not share data — update both when changing career facts.
+Caveat: the homepage timeline reads `journey` from there, but `/journey` tells the same career in its own words: [lib/journey-beats.ts](lib/journey-beats.ts) (the scroll scenes) and [lib/journey-story.ts](lib/journey-story.ts) (the plain timeline shown for reduced motion). Update all three when changing career facts.
 
 ## Contact form
 
@@ -47,7 +47,17 @@ Caveat: [app/page.tsx](app/page.tsx#L28-L42) defines its own local `skills` and 
 
 ## Journey scroll scene
 
-[components/journey-path.tsx](components/journey-path.tsx) is the most involved component: a framer-motion `useScroll`/`useSpring` parallax over a ~1050vh sticky stage, with per-sign `useTransform` windows computed from the item's index. Its background layers are PNGs in `public/images/`. `next.config.mjs` disables image optimization and the codebase uses plain `<img>`, not `next/image`.
+`/journey` is a scroll-driven walk through a jungle in plain three.js (no react-three-fiber).
+
+- [components/journey-3d-scene.tsx](components/journey-3d-scene.tsx) holds the HTML (the wooden boards, chapter tags, skip button) and the scroll wiring: GSAP ScrollTrigger progress → `warp()` in [lib/journey-pacing.ts](lib/journey-pacing.ts) → story time `T`, 0–58. three.js is imported only after first paint.
+- [lib/journey-3d/world.ts](lib/journey-3d/world.ts) assembles the scene and runs the loop. The traveller walks after the reader on their own clock (`clock.ts`), and the camera, weather and boards all follow **the traveller's** time (`world.moment`), not the scroll. If the reader gets too far ahead, mist closes and reopens on the traveller already there.
+- What happens when is data: camera shots in `camera.ts` (`ROUTE`), light and weather in `moods.ts`, the road and landmarks in `path.ts`, colours in `palette.ts`. Everything is modelled in code; there are no 3D model files.
+- Plants are never resized or switched on and off in view; they fade in the mist. Keep it that way, or they visibly pop. All of them share the wind in `wind.ts`, which exists in both GLSL and TypeScript and must agree in both.
+- `air.ts` patches three's fog and shadow shader chunks by exact string, and `foliage.ts` replaces others. **Re-check both when upgrading three**: a replacement that no longer matches fails silently.
+- `governor.ts` lowers the canvas resolution on devices that can't keep up.
+- With `prefers-reduced-motion`, without WebGL2, or if the scene fails to load, the older 2D [components/journey-scene.tsx](components/journey-scene.tsx) stands in, which itself shows a static timeline for reduced motion.
+
+`next.config.mjs` disables image optimization and the codebase uses plain `<img>`, not `next/image`.
 
 ## Code style
 

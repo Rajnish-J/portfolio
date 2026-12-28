@@ -32,6 +32,7 @@ import { createClock } from './clock'
 import { createCreatures } from './creatures'
 import { createDebris } from './debris'
 import { foliage } from './foliage'
+import { createGovernor } from './governor'
 import { createGateway } from './gateway'
 import { createLandscape } from './landscape'
 import { leafTexture } from './leaves'
@@ -58,7 +59,8 @@ export function createJourneyWorld(
     antialias: true,
     powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, heavy ? 1.75 : 1.5))
+  const sharpest = Math.min(window.devicePixelRatio, heavy ? 1.75 : 1.5)
+  renderer.setPixelRatio(sharpest)
   renderer.shadowMap.enabled = true
 
   const scene = new Scene()
@@ -225,6 +227,7 @@ export function createJourneyWorld(
     fog.far = frame.far
 
     roadPoint(s, 0, at)
+    landscape.update(eye, frame.far)
     ridges.group.position.copy(at)
     aimSun(at)
 
@@ -276,11 +279,19 @@ export function createJourneyWorld(
     if (draw) renderer.render(scene, camera)
   }
 
+  // a device that struggles even so has its shadows redrawn every other frame
   let frame = 0,
-    last = 0
+    last = 0,
+    spare = false
+  const governor = createGovernor((sharpness, level) => {
+    renderer.setPixelRatio(sharpest * sharpness)
+    renderer.shadowMap.autoUpdate = level < 2
+  })
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop)
     // a long gap means the tab was hidden — resume gently instead of leaping forward
+    if (last) governor.frame(now - last)
+    if ((spare = !spare)) renderer.shadowMap.needsUpdate = true
     let left = Math.min(0.25, (now - last) / 1000 || 0.016)
     last = now
     // where drawing is slow the traveller still walks at the same speed, in steps small enough
@@ -291,15 +302,13 @@ export function createJourneyWorld(
 
   return {
     advance,
+    /* Everything the walk will need, readied before it starts rather than as it comes in sight. */
+    prepare: () => renderer.compileAsync(scene, camera),
     /* Where the reader is and the traveller should make for, in authored seconds, 0..TOTAL. */
     setGoal(T: number) {
       goal = T
     },
     /* Where the traveller is, on the same clock. */
-    /* The gust passing the traveller, 0 for still air and about 2.6 at the height of the storm. */
-    get gust() {
-      return wind.value * gustAt(at.x, at.z, time)
-    },
     get moment() {
       return moment
     },

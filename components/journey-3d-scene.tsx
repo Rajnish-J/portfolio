@@ -7,7 +7,7 @@
    Text is ordinary HTML and is there from the first paint; three.js loads after it, and the
    original 2D scene stands in wherever WebGL or motion is unavailable. */
 
-import { useEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -111,7 +111,7 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
   )
 }
 
-export function Journey3dScene() {
+export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const rootRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const reader = useRef(0) // story time scrolled to
@@ -162,6 +162,9 @@ export function Journey3dScene() {
       }
       window.addEventListener('pointermove', move, { passive: true })
 
+      w.settle(reader.current)
+      await w.prepare()
+      if (gone) return
       w.settle(reader.current)
       w.advance(0.016)
       setReady(true)
@@ -287,10 +290,17 @@ export function Journey3dScene() {
     todayRef.current?.focus({ preventScroll: true })
   }
 
-  if (flat) return <FlatScene />
+  if (flat)
+    return (
+      <>
+        {flatIntro}
+        <FlatScene />
+      </>
+    )
 
   return (
     <section ref={rootRef} className="j3d-scene" aria-label="Scroll-driven career journey">
+      <h1 className="sr-only">Rajnish J — the journey</h1>
       <div className="j3d-stage">
         <canvas ref={canvasRef} className="j3d-canvas" data-ready={ready} aria-hidden="true" />
         <button ref={skipRef} type="button" className="j3d-skip" onClick={skipToToday}>

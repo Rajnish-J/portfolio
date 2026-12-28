@@ -358,7 +358,7 @@ const around = (i: number, n: number, seed: number) =>
   ((i + (rnd(seed + i * 2.3) - 0.5) * 0.7) / n) * Math.PI * 2
 
 /* Rainforest giant: buttressed foot, bare trunk, layered crown trailing creepers. */
-export function canopyTree(seed: number, height: number) {
+export function canopyTree(seed: number, height: number, sprays: number) {
   const p = new Plant()
   const lean = V((rnd(seed) - 0.5) * 2.2, 0, (rnd(seed + 5) - 0.5) * 2.2)
   const up = (t: number) => V(lean.x * t * t, height * t - 0.4 * (1 - t), lean.z * t * t)
@@ -383,7 +383,7 @@ export function canopyTree(seed: number, height: number) {
       V(Math.cos(a) * reach, inner ? 0.7 : mix(-1.5, 0.3, rnd(seed + i * 5)), Math.sin(a) * reach),
     )
     const r = mix(1.6, 2.5, rnd(seed + i * 7))
-    p.clump(c, r, 0.7, GREENS[(i + seed) % GREENS.length], seed * 31 + i * 7)
+    p.clump(c, r, 0.7, GREENS[(i + seed) % GREENS.length], seed * 31 + i * 7, 0.5, sprays)
     if (!inner) p.stem([up(0.8), c], [0.12, 0.05], 4, bark)
     if (!inner && i % 2)
       p.vine(c.clone().add(V(0, -r * 0.35, 0)), mix(2, 5, rnd(i + seed * 2)), seed + i)
@@ -613,7 +613,9 @@ export function foliage(time: { value: number }, map: DataTexture) {
         { ${blow(true)}
           vGust = (gust - 0.4) * flex.x * min(uWind, 1.6);
           float mist = smoothstep(fogNear, fogFar, distance(cameraPosition, spot));
-          vShown = 1.0 - smoothstep(0.72, 0.995, mist); }`,
+          vShown = 1.0 - smoothstep(0.72, 0.995, mist);
+          // and what the mist has hidden altogether is not drawn at all
+          if (distance(cameraPosition, instanceMatrix[3].xyz) > fogFar + 24.0) transformed *= 0.0; }`,
       )
     const [barkLeft, barkTop] = CELLS.bark
     shader.fragmentShader = shader.fragmentShader
@@ -645,6 +647,14 @@ export function foliage(time: { value: number }, map: DataTexture) {
       .replace(
         '#include <normal_fragment_begin>',
         '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
+      )
+      // one reading of the shadow, not five: its edge is lost among leaves, and there are many
+      .replace(
+        '#include <shadowmap_pars_fragment>',
+        ShaderChunk.shadowmap_pars_fragment.replace(
+          /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy[\s\S]*?\) \* 0\.2;/,
+          'shadow = texture( shadowMap, shadowCoord.xyz );',
+        ),
       )
       // light wraps round a mass of leaves, and comes through the ones between here and the sun
       .replace(

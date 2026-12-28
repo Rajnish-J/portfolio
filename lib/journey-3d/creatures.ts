@@ -6,9 +6,11 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  Object3D,
   Vector3,
 } from 'three'
 import type { Mood } from './moods'
@@ -41,7 +43,20 @@ export function createCreatures() {
   const birdWing = wing([
     0.42, 0, 0, -0.34, 0, 0, 0.12, 0.05, 0.62, 0.12, 0.05, 0.62, -0.34, 0, 0, -0.12, 0.02, 1.35,
   ])
-  const birds = Array.from({ length: 11 }, (_, i) => ({ ...pair(birdWing, feather), i }))
+  // the whole flock is one thing to draw; these only work out where each wing goes
+  const birds = Array.from({ length: 11 }, (_, i) => {
+    const body = new Group()
+    const wings = [1, -1].map((side) => {
+      const w = new Object3D()
+      w.scale.z = side
+      body.add(w)
+      return w
+    })
+    return { body, wings, i }
+  })
+  const flock = new InstancedMesh(birdWing, feather, birds.length * 2)
+  flock.frustumCulled = false
+  group.add(flock)
 
   const morpho = new MeshLambertMaterial({ side: DoubleSide })
   const petal = wing([
@@ -68,11 +83,11 @@ export function createCreatures() {
     update(s: number, walker: Vector3, mood: Mood, time: number, dt: number) {
       // the flock circles out over the valley, and goes to ground when it rains
       const out = 1 - smooth(0.05, 0.5, mood.rain)
+      // they come over the trees as the road opens, small at first
+      const here = smooth(0, 0.3, out) * smooth(paced(10), paced(26), s)
+      flock.visible = here > 0.01
       birds.forEach(({ body, wings, i }) => {
-        // they come over the trees as the road opens, small at first
-        const here = smooth(0, 0.3, out) * smooth(paced(10), paced(26), s)
-        body.visible = here > 0.01
-        if (!body.visible) return
+        if (!flock.visible) return
         body.scale.setScalar(here)
         const at = (t: number, v: Vector3) => {
           const a = t * 0.13 + i * 0.16 + rnd(i) * 0.5,
@@ -90,7 +105,10 @@ export function createCreatures() {
         const beat = smooth(-0.2, 0.5, Math.sin(time * 0.7 + i * 1.3))
         const flap = Math.sin(time * 9 + i * 2) * 0.62 * beat + 0.16
         wings.forEach((w, k) => (w.rotation.x = (k ? 1 : -1) * flap))
+        body.updateMatrixWorld()
+        wings.forEach((w, k) => flock.setMatrixAt(i * 2 + k, w.matrixWorld))
       })
+      flock.instanceMatrix.needsUpdate = true
 
       flies.forEach((fly) => {
         const { body, wings, i, home } = fly
