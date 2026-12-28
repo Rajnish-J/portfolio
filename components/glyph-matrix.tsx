@@ -4,9 +4,15 @@ import { useEffect, useRef } from 'react'
 
 const FALLBACK: [number, number, number, number] = [107, 114, 128, 0.12]
 
+/* Reading a canvas back makes the whole page wait for the graphics card, so each colour is asked
+   about once. */
+const parsed = new Map<string, [number, number, number, number]>()
+
 /** Resolve any CSS color (hex, rgb, hsl, oklch, ...) to [r, g, b, a] via a 1x1 probe canvas. */
 function parseColor(color: string): [number, number, number, number] {
   if (!color) return FALLBACK
+  const known = parsed.get(color)
+  if (known) return known
   const probe = document.createElement('canvas')
   probe.width = 1
   probe.height = 1
@@ -19,7 +25,17 @@ function parseColor(color: string): [number, number, number, number] {
   ctx.clearRect(0, 0, 1, 1)
   ctx.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-  return [r, g, b, a / 255]
+  const found: [number, number, number, number] = [r, g, b, a / 255]
+  parsed.set(color, found)
+  return found
+}
+
+/** Whether something opaque (marked `data-covers-page`) fills the window in front of the field. */
+function covered() {
+  const cover = document.querySelector('[data-covers-page="true"]')
+  if (!cover) return false
+  const { top, bottom } = cover.getBoundingClientRect()
+  return top <= 0 && bottom >= window.innerHeight
 }
 
 interface GlyphMatrixProps {
@@ -109,6 +125,11 @@ export function GlyphMatrix({
       if (stopped) return
       if (t - last >= interval) {
         last = t
+        // nobody can see it: leave the time to whatever is in front
+        if (covered()) {
+          raf = requestAnimationFrame(tick)
+          return
+        }
         const total = cols * rows
         const mutations = Math.max(1, Math.floor(total * rate))
         for (let n = 0; n < mutations; n++) {

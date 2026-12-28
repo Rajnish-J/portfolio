@@ -332,7 +332,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   return (
     <section ref={rootRef} className="j3d-scene" aria-label="Scroll-driven career journey">
       <h1 className="sr-only">Rajnish J — the journey</h1>
-      <div className="j3d-stage">
+      <div className="j3d-stage" data-covers-page={ready}>
         <canvas ref={canvasRef} className="j3d-canvas" data-ready={ready} aria-hidden="true" />
         <button ref={skipRef} type="button" className="j3d-skip" onClick={skipToToday}>
           Skip to today <ArrowDown size={15} aria-hidden="true" />
