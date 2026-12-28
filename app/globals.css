@@ -3111,7 +3111,7 @@ html.lenis body {
 }
 .j3d-scene {
   position: relative;
-  height: 720vh;
+  height: 1800vh;
 }
 .j3d-stage {
   position: sticky;
@@ -3137,21 +3137,49 @@ html.lenis body {
   pointer-events: none;
   font-family: var(--j-sans), ui-sans-serif, system-ui, sans-serif;
 }
+/* Each beat brings its own mist, in the sky's colour and only in the corner its words occupy:
+   the forest dissolves behind the text while it is up, and clears again between beats. */
 .j3d-beat {
   position: absolute;
-  top: clamp(110px, 17vh, 190px);
-  left: clamp(22px, 6.8vw, 132px);
-  max-width: min(33rem, 40vw);
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(66% 74% at 8% 6%, var(--stage) 44%, transparent);
 }
-/* Mist in the sky's own colour, thickest in the corner the words occupy: the forest dissolves
-   there, so text and navigation never compete with a tree. */
+.j3d-beat[data-place='right'] {
+  background: radial-gradient(66% 74% at 92% 6%, var(--stage) 44%, transparent);
+}
+.j3d-beat[data-place='center'] {
+  background: radial-gradient(60% 50% at 50% 8%, var(--stage) 40%, transparent);
+}
+.j3d-beat[data-place='card'] {
+  background:
+    radial-gradient(66% 74% at 8% 6%, var(--stage) 44%, transparent),
+    linear-gradient(transparent 62%, var(--stage) 86%);
+}
+/* the site header sits over the first beat */
 .j3d-type::before {
   content: '';
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(var(--stage) 4%, transparent 26%),
-    radial-gradient(66% 74% at 8% 6%, var(--stage) 44%, transparent);
+  background: linear-gradient(var(--stage) 4%, transparent 22%);
+}
+.j3d-words {
+  position: absolute;
+  top: clamp(110px, 17vh, 190px);
+  left: clamp(22px, 6.8vw, 132px);
+  max-width: min(46rem, 42vw);
+  transform: translateY(var(--lift, 0));
+}
+.j3d-beat[data-place='right'] .j3d-words {
+  left: 56vw;
+  max-width: min(42rem, 38vw);
+}
+.j3d-beat[data-place='center'] .j3d-words {
+  top: clamp(80px, 11vh, 130px);
+  left: 0;
+  right: 0;
+  max-width: none;
+  text-align: center;
 }
 .j3d-beat .j-eyebrow {
   margin: 0 0 18px;
@@ -3160,11 +3188,17 @@ html.lenis body {
 }
 .j3d-beat .j-title {
   margin: 0;
-  font-size: clamp(44px, 5.2vw, 92px);
+  font-size: clamp(42px, 4.7vw, 88px);
   color: var(--foreground);
 }
 .j3d-beat .j-title span {
   display: block;
+}
+.j3d-beat .j-title[data-italic='true'] {
+  font-style: italic;
+}
+.j3d-beat .j-title[data-fade='true'] span + span {
+  opacity: 0.62;
 }
 .j3d-beat .j-body {
   max-width: 30rem;
@@ -3172,14 +3206,63 @@ html.lenis body {
   font-size: clamp(16px, 1.25vw, 21px);
   color: var(--muted);
 }
+.j3d-beat .j-here {
+  color: var(--foreground);
+}
+.j3d-aims {
+  position: absolute;
+  right: clamp(22px, 6.8vw, 132px);
+  bottom: clamp(70px, 11vh, 120px);
+  left: clamp(22px, 6.8vw, 132px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(24px, 5vw, 96px);
+  margin: 0;
+  transform: translateY(var(--lift, 0));
+}
+.j3d-aims dt {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(28px, 2.3vw, 42px);
+}
+.j3d-aims dd {
+  margin: 14px 0 0;
+  font-size: clamp(15px, 1.05vw, 19px);
+  color: var(--muted);
+}
+.j3d-chapter {
+  position: absolute;
+  bottom: clamp(24px, 5vh, 56px);
+  left: clamp(22px, 6.8vw, 132px);
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0;
+}
 @media (max-width: 800px) {
-  .j3d-beat {
+  .j3d-scene {
+    height: 1430vh;
+  }
+  .j3d-beat,
+  .j3d-beat[data-place='right'],
+  .j3d-beat[data-place='center'] {
+    background: linear-gradient(var(--stage) 37%, transparent 53%);
+  }
+  .j3d-beat[data-place='card'] {
+    background:
+      linear-gradient(var(--stage) 30%, transparent 44%),
+      linear-gradient(transparent 56%, var(--stage) 70%);
+  }
+  .j3d-words,
+  .j3d-beat[data-place='right'] .j3d-words,
+  .j3d-beat[data-place='center'] .j3d-words {
     top: 96px;
     right: 22px;
+    left: 22px;
     max-width: none;
-  }
-  .j3d-type::before {
-    background: linear-gradient(var(--stage) 37%, transparent 53%);
   }
   .j3d-beat .j-eyebrow {
     margin-bottom: 12px;
@@ -3190,6 +3273,28 @@ html.lenis body {
   }
   .j3d-beat .j-body {
     margin-top: 14px;
+  }
+  .j3d-aims {
+    bottom: 56px;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .j3d-aims div {
+    display: grid;
+    grid-template-columns: 5.4rem 1fr;
+    align-items: baseline;
+  }
+  .j3d-aims dt {
+    padding: 0;
+    border: 0;
+    font-size: 24px;
+  }
+  .j3d-aims dd {
+    margin: 0;
+    font-size: 14px;
+  }
+  .j3d-chapter {
+    font-size: 10px;
   }
 }
 

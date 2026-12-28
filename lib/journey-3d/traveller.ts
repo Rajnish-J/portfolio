@@ -29,7 +29,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Palette } from './palette'
-import { clamp01, damp, groundY, headingAt, mix, roadPoint, smooth } from './path'
+import { clamp01, damp, headingAt, mix, roadPoint, smooth, walkY } from './path'
 
 const TAU = Math.PI * 2
 const THIGH = 0.43,
@@ -323,7 +323,8 @@ export function createTraveller() {
     moving = damp(moving, going ? 1 : 0, going ? 9 : 5, dt)
 
     const run = smooth(2.2, 5, speed)
-    const stride = mix(0.85, 1.38, smooth(0.15, 1.5, speed)) + Math.max(0, speed - 1.4) * 0.34
+    const stride =
+      mix(0.85, 1.38, smooth(0.15, 1.5, speed)) + Math.min(2, Math.max(0, speed - 1.4) * 0.34)
     const planted = mix(0.62, 0.4, run) // share of the cycle a foot spends on the ground
 
     /* ---------- feet ---------- */
@@ -392,8 +393,8 @@ export function createTraveller() {
     feet.forEach((f) => {
       roadPoint(f.s, f.side * facing * STANCE_HALF, f.ankle)
       const slope = Math.atan2(
-        groundY(f.ankle.x + fwd.x * 0.12, f.ankle.z + fwd.z * 0.12) -
-          groundY(f.ankle.x - fwd.x * 0.12, f.ankle.z - fwd.z * 0.12),
+        walkY(f.ankle.x + fwd.x * 0.12, f.ankle.z + fwd.z * 0.12) -
+          walkY(f.ankle.x - fwd.x * 0.12, f.ankle.z - fwd.z * 0.12),
         0.24,
       )
       f.slope = f.air < 0 ? slope : slope * 0.5

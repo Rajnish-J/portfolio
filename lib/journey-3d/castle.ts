@@ -19,9 +19,25 @@ import {
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Palette } from './palette'
-import { castleBase, mix, rnd, smooth } from './path'
+import { track } from './camera'
+import { CASTLE, mix, rnd, smooth } from './path'
 
 const PEAK = 62
+
+/* How the castle comes and goes. A rumour through the trees, lost in the storm, plain from the
+   summit, and nearer after that. T, haze on the stone, haze on the lit windows, halo. */
+const CLARITY = [
+  [0, 0.95, 0.97, 0],
+  [4, 0.9, 0.9, 0.1],
+  [8, 0.55, 0.35, 0.75],
+  [14, 0.6, 0.5, 0.6],
+  [18.5, 0.9, 0.85, 0.15],
+  [22, 0.93, 0.85, 0.1],
+  [27.4, 0.38, 0.15, 0.9],
+  [36, 0.36, 0.12, 0.9],
+  [47, 0.26, 0.06, 0.95],
+  [58, 0.16, 0, 1],
+]
 
 /* Scene fog would erase anything this far away, so these materials carry their own air:
    `haze` thins as the traveller gets closer, and always pools around the mountain's foot. */
@@ -38,7 +54,7 @@ function airy(material: MeshLambertMaterial | MeshBasicMaterial, haze: { value: 
       .replace('#include <common>', '#include <common>\nvarying float vUp;\nuniform float uHaze;')
       .replace(
         '#include <fog_fragment>',
-        `float pool = 1.0 - smoothstep(4.0, 46.0, vUp);
+        `float pool = 1.0 - smoothstep(${(CASTLE.y + 2).toFixed(1)}, ${(CASTLE.y + 40).toFixed(1)}, vUp);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, max(uHaze, pool));`,
       )
   }
@@ -179,7 +195,7 @@ function haloTexture() {
 
 export function createCastle() {
   const group = new Group()
-  castleBase(group.position)
+  group.position.copy(CASTLE)
   const haze = { value: 1 }
   const lampHaze = { value: 1 }
 
@@ -236,11 +252,10 @@ export function createCastle() {
       haloMaterial.color.copy(glow)
       glowPower = p.glowPower
     },
-    update(time: number, progress: number) {
-      const clear = smooth(0.2, 1, progress)
-      haze.value = mix(0.93, 0.3, clear)
-      lampHaze.value = mix(0.95, 0.04, smooth(0.35, 0.95, progress))
-      haloMaterial.opacity = glowPower * smooth(0.3, 1, progress) * (0.96 + 0.04 * Math.sin(time))
+    update(time: number, T: number) {
+      haze.value = track(CLARITY, 1, T)
+      lampHaze.value = track(CLARITY, 2, T)
+      haloMaterial.opacity = glowPower * track(CLARITY, 3, T) * (0.96 + 0.04 * Math.sin(time))
       const p = flag.geometry.attributes.position as BufferAttribute
       for (let i = 0; i < p.count; i++) {
         const x = rest.getX(i)

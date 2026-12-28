@@ -1,11 +1,12 @@
 /* The road and the ground under it. Everything in the 3D journey is placed relative to these
    functions, so the traveller, the trees and the camera always agree on where the land is.
 
-   World axes: +x is onward, +y is up, +z is toward the opening camera. Units are metres. */
+   World axes: +x is onward, +y is up, +z is toward the opening camera. Units are metres.
+   `s` is distance walked along the road; `T` is the story's authored time (lib/journey-motion),
+   the clock every beat of text is written against. roadAt() ties the two together. */
 
 import { Vector3 } from 'three'
-
-export const PATH_LENGTH = 52
+import { CUES } from '@/lib/journey-motion'
 
 export const rnd = (i: number) => {
   const s = Math.sin(i * 127.1 + 31.73) * 43758.5453
@@ -21,32 +22,55 @@ export const smooth = (a: number, b: number, v: number) => {
 export const damp = (from: number, to: number, rate: number, dt: number) =>
   mix(from, to, 1 - Math.exp(-rate * dt))
 
-/* The same curve is written in GLSL in landscape.ts to draw the trodden trail — keep them equal. */
-export const pathZ = (x: number) => 2.4 * Math.sin(x * 0.06) + 0.9 * Math.sin(x * 0.13 + 1)
+/* ---------- story time -> distance ----------
+   The same shape as the 2D scene's cameraX: a steady walk, a long rest at the summit while the
+   interlude plays, then off again. Landmarks therefore meet their words where they always did. */
 
-export function groundY(x: number, z: number) {
-  const off = Math.abs(z - pathZ(x))
-  const rough = smooth(0.6, 9, off) // the trail itself stays walkable
-  const along = 0.028 * x + 0.35 * Math.sin(x * 0.085) + 0.12 * Math.sin(x * 0.23 + 0.7)
-  const hills =
-    0.85 * Math.sin(x * 0.11 + z * 0.17) +
-    0.5 * Math.sin(z * 0.31 - x * 0.07 + 2.1) +
-    0.16 * Math.sin(x * 0.7 + z * 0.9)
-  return along + rough * (hills + 0.035 * off)
+const PACE = 4 // metres per authored second
+const REST = PACE * CUES.Castle
+export const LANDMARKS = {
+  gateway: PACE * 9.2,
+  bridge: PACE * 20.4,
+  summit: REST,
 }
+export function roadAt(T: number) {
+  if (T <= CUES.Castle) return PACE * T
+  const u = clamp01((T - CUES.Castle) / 4.2) - 1
+  const rest = REST + 3.75 * (u * u * u + 1)
+  const t = T - CUES.ChapterTwo
+  if (t <= 0) return rest
+  const ramp = 2.2
+  return rest + PACE * (t <= ramp ? (t * t) / (2 * ramp) : ramp / 2 + (t - ramp))
+}
+export const ROAD_END = roadAt(58)
+
+/* ---------- plan ---------- */
+
+const BENDS: [number, number, number][] = [
+  // amplitude, frequency, phase
+  [2.4, 0.06, 0],
+  [0.9, 0.13, 1],
+  [5, 0.023, 0.4],
+]
+export const pathZ = (x: number) =>
+  BENDS.reduce((sum, [a, f, p]) => sum + a * Math.sin(x * f + p), 0)
+/* The ground shader draws the trodden trail from this same curve. */
+export const PATH_GLSL = `float roadZ(float x) { return ${BENDS.map(
+  ([a, f, p]) => `${a.toFixed(4)} * sin(x * ${f.toFixed(4)} + ${p.toFixed(4)})`,
+).join(' + ')}; }`
 
 /* Arc length -> x, so a metre walked is a metre covered however the road bends. */
-const X0 = -30,
-  STEP = 0.25,
-  COUNT = 640
+export const X_START = -40
+const STEP = 0.25,
+  COUNT = 1400
 const lengths = new Float64Array(COUNT + 1)
 for (let i = 1; i <= COUNT; i++) {
-  const x = X0 + i * STEP
+  const x = X_START + i * STEP
   lengths[i] = lengths[i - 1] + Math.hypot(STEP, pathZ(x) - pathZ(x - STEP))
 }
-const origin = lengths[-X0 / STEP]
+const origin = lengths[-X_START / STEP]
 
-function xAt(s: number) {
+export function xAt(s: number) {
   const target = s + origin
   let lo = 0,
     hi = COUNT
@@ -55,7 +79,96 @@ function xAt(s: number) {
     if (lengths[mid] <= target) lo = mid
     else hi = mid
   }
-  return X0 + STEP * (lo + (target - lengths[lo]) / (lengths[hi] - lengths[lo]))
+  return X_START + STEP * (lo + (target - lengths[lo]) / (lengths[hi] - lengths[lo]))
+}
+export function sAt(x: number) {
+  const f = Math.max(0, Math.min(COUNT - 0.001, (x - X_START) / STEP))
+  const i = Math.floor(f)
+  return mix(lengths[i], lengths[i + 1], f - i) - origin
+}
+
+/* ---------- profile ----------
+   Forest floor, down into the open valley past the gateway, up to the bridge, the first summit,
+   down again, then the long climb of chapter two with a level stretch at each role. */
+
+const PROFILE: [number, number][] = [
+  [-40, -1],
+  [0, 0],
+  [20, 1.4],
+  [38, 3],
+  [45, 3],
+  [59, 1.2],
+  [72, 5],
+  [91, 8],
+  [108, 15],
+  [117, 15.4],
+  [131, 9.5],
+  [137, 10.4],
+  [149, 15.6],
+  [154, 16],
+  [168, 21.6],
+  [174, 22.2],
+  [187, 25.6],
+  [199, 27.6],
+  [225, 29],
+  [310, 26],
+]
+const profileAt = (s: number) => {
+  let i = 1
+  while (i < PROFILE.length - 1 && s > PROFILE[i][0]) i++
+  const [s0, y0] = PROFILE[i - 1],
+    [s1, y1] = PROFILE[i]
+  return mix(y0, y1, clamp01((s - s0) / (s1 - s0)))
+}
+const rises = new Float64Array(COUNT + 1)
+for (let i = 0; i <= COUNT; i++) {
+  // rounded off over a few metres, so there are slopes but never corners
+  const s = lengths[i] - origin
+  let sum = 0
+  for (let k = -6; k <= 6; k++) sum += profileAt(s + k * 0.75)
+  rises[i] = sum / 13
+}
+function elevation(x: number) {
+  const f = Math.max(0, Math.min(COUNT - 0.001, (x - X_START) / STEP))
+  const i = Math.floor(f)
+  return mix(rises[i], rises[i + 1], f - i)
+}
+
+export const X_BRIDGE = xAt(LANDMARKS.bridge)
+export const BRIDGE_HALF = 9.5
+const X_SUMMIT = xAt(LANDMARKS.summit + 2),
+  X_CLIMB = [xAt(124), xAt(140)]
+
+/* How far x is from the middle of the ravine, which wanders a little across the land. */
+export const fromRavine = (x: number, z: number) =>
+  Math.abs(x - X_BRIDGE - 5 * Math.sin((z - pathZ(x)) * 0.055))
+
+export function groundY(x: number, z: number) {
+  const off = z - pathZ(x),
+    away = Math.abs(off)
+  const rough = smooth(0.6, 9, away) // the trail itself stays walkable
+  const hills =
+    0.85 * Math.sin(x * 0.11 + z * 0.17) +
+    0.5 * Math.sin(z * 0.31 - x * 0.07 + 2.1) +
+    0.16 * Math.sin(x * 0.7 + z * 0.9)
+  const along = 0.12 * Math.sin(x * 0.23 + 0.7)
+  // the summit stands clear on both sides; chapter two is cut into a mountainside
+  const crest = Math.exp(-Math.pow((x - X_SUMMIT) / 13, 2))
+  const flank = smooth(X_CLIMB[0], X_CLIMB[1], x)
+  const shape =
+    -9 * crest * smooth(4, 20, away) +
+    flank * (off > 0 ? -15 * smooth(3.5, 19, off) : 8 * smooth(4, 26, -off))
+  const ravine = 15 * Math.exp(-Math.pow(fromRavine(x, z) / 6.2, 4))
+  return elevation(x) + along + rough * (hills + 0.03 * Math.min(away, 40)) + shape - ravine
+}
+
+/* The surface underfoot: the ground, or the bridge where there is none. */
+const deckA = groundY(X_BRIDGE - BRIDGE_HALF, pathZ(X_BRIDGE - BRIDGE_HALF)),
+  deckB = groundY(X_BRIDGE + BRIDGE_HALF, pathZ(X_BRIDGE + BRIDGE_HALF))
+export function walkY(x: number, z: number) {
+  const u = (x - X_BRIDGE) / BRIDGE_HALF
+  if (Math.abs(u) >= 1) return groundY(x, z)
+  return mix(deckA, deckB, (u + 1) / 2) - 0.7 * (1 - u * u)
 }
 
 /* Angle of travel about +y. `span` averages over a stretch of road for a steadier camera. */
@@ -65,76 +178,15 @@ export function headingAt(s: number, span = 0.4) {
   return Math.atan2(-(pathZ(b) - pathZ(a)), b - a)
 }
 
-/* A point on the ground: `s` metres along the road, `side` metres to the walker's right. */
+/* A point on the walking surface: `s` metres along, `side` metres to the walker's right. */
 export function roadPoint(s: number, side = 0, out = new Vector3()) {
   const x = xAt(s),
     h = headingAt(s)
   const px = x + Math.sin(h) * side,
     pz = pathZ(x) + Math.cos(h) * side
-  return out.set(px, groundY(px, pz), pz)
+  return out.set(px, walkY(px, pz), pz)
 }
 
-/* ---------- camera ----------
-   Offsets from the traveller, in the road's own frame. It opens beside them like the original
-   drawing, then swings behind so the castle rises out of the mist ahead. */
-
-const shots = [
-  { p: 0, back: 1.2, side: 9.6, up: 1.5, ahead: 1.9, aim: 0, aimUp: 2.35, fov: 32 },
-  { p: 0.34, back: 4.2, side: 8.6, up: 1.7, ahead: 3.4, aim: 0, aimUp: 2.5, fov: 33 },
-  { p: 0.66, back: 9.4, side: 4.4, up: 2.2, ahead: 14, aim: 0.6, aimUp: 3.3, fov: 38 },
-  { p: 1, back: 10.5, side: 3.4, up: 2, ahead: 34, aim: 1, aimUp: 6.1, fov: 41 },
-]
-type Shot = Omit<(typeof shots)[number], 'p'>
-
-function shotAt(p: number): Shot {
-  let i = 0
-  while (i < shots.length - 2 && p > shots[i + 1].p) i++
-  const a = shots[i],
-    b = shots[i + 1],
-    t = smooth(a.p, b.p, p)
-  const at = (k: keyof Shot) => mix(a[k], b[k], t)
-  return {
-    back: at('back'),
-    side: at('side'),
-    up: at('up'),
-    ahead: at('ahead'),
-    aim: at('aim'),
-    aimUp: at('aimUp'),
-    fov: at('fov'),
-  }
-}
-
-/* `narrow` (0..1) recentres the traveller for portrait screens. Returns the field of view. */
-export function cameraAt(s: number, narrow: number, eye: Vector3, target: Vector3) {
-  const p = clamp01(s / PATH_LENGTH)
-  const shot = shotAt(p)
-  // upright screens stack the view: words, then castle, then road
-  const tall = narrow * smooth(0.36, 0.8, p)
-  const reach = shot.ahead + shot.back // so the tilt is an angle, whatever is being looked at
-  const base = roadPoint(s)
-  const h = headingAt(s, 7)
-  const fx = Math.cos(h),
-    fz = -Math.sin(h)
-  const place = (out: Vector3, ahead: number, side: number, up: number) =>
-    out.set(base.x + fx * ahead - fz * side, base.y + up, base.z + fz * ahead + fx * side)
-  place(eye, -shot.back * (1 + narrow * 0.25), shot.side * (1 - narrow * 0.1 - tall * 0.6), shot.up)
-  place(
-    target,
-    shot.ahead * (1 - narrow * 0.7 * (1 - tall)),
-    mix(shot.aim * (1 - narrow), 0.082 * reach, tall),
-    shot.aimUp + tall * 0.185 * reach,
-  )
-  eye.y = Math.max(eye.y, groundY(eye.x, eye.z) + 0.7)
-  return shot.fov + narrow * 13
-}
-
-/* The castle stands off the end of the road, a little to the right of where it points. */
-export function castleBase(out = new Vector3()) {
-  const end = roadPoint(PATH_LENGTH)
-  const h = headingAt(PATH_LENGTH, 7)
-  return out.set(
-    end.x + Math.cos(h) * 190 + Math.sin(h) * 40,
-    end.y - 6,
-    end.z - Math.sin(h) * 190 + Math.cos(h) * 40,
-  )
-}
+/* The castle stands well off the end of the road and above it: closer all the way, never near. */
+const end = roadPoint(ROAD_END)
+export const CASTLE = new Vector3(end.x + 205, end.y + 9, end.z - 6)

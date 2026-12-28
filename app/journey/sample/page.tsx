@@ -1,11 +1,12 @@
 import { Instrument_Serif, Inter } from 'next/font/google'
 import { SiteHeader } from '@/components/site-header'
 import { JourneySmoothScroll } from '@/components/journey-smooth-scroll'
-import { Journey3dSample } from '@/components/journey-3d-sample'
+import { Journey3dScene } from '@/components/journey-3d-scene'
 
 const serif = Instrument_Serif({
   subsets: ['latin'],
   weight: '400',
+  style: ['normal', 'italic'],
   variable: '--j-serif',
   display: 'swap',
 })
@@ -17,17 +18,19 @@ const sans = Inter({
 })
 
 export const metadata = {
-  title: 'Journey 3D sample — Rajnish J',
+  title: 'Journey 3D preview — Rajnish J',
   robots: { index: false, follow: false },
 }
 
-/* A look-and-feel preview, not linked from anywhere. Delete once the real scene ships. */
+/* The 3D journey while it is being built, not linked from anywhere. Folds into /journey, and
+   goes, once it is finished. */
 export default function JourneySamplePage() {
   return (
     <main className={`${serif.variable} ${sans.variable} j3d-page`}>
       <JourneySmoothScroll />
       <SiteHeader />
-      <Journey3dSample />
+      <h1 className="sr-only">Rajnish J — the journey</h1>
+      <Journey3dScene />
     </main>
   )
 }

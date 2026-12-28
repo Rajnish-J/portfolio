@@ -23,20 +23,13 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three'
+import { applyFrame, frameAt } from './camera'
 import { createCastle } from './castle'
+import { createLandmarks } from './landmarks'
 import { createLandscape } from './landscape'
 import { palettes } from './palette'
-import {
-  PATH_LENGTH,
-  cameraAt,
-  clamp01,
-  damp,
-  groundY,
-  headingAt,
-  mix,
-  rnd,
-  roadPoint,
-} from './path'
+import { clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
+import { createRidges } from './ridges'
 import { createTraveller } from './traveller'
 
 const PRINTS = 90
@@ -57,7 +50,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   const fog = new Fog(0xffffff, 9, 72)
   scene.background = sky
   scene.fog = fog
-  const camera = new PerspectiveCamera(32, 1, 0.1, 520)
+  const camera = new PerspectiveCamera(32, 1, 0.1, 760)
 
   // low light from beyond the castle, so shadows run back toward the reader
   const sun = new DirectionalLight()
@@ -81,8 +74,10 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   const shared = { time: { value: 0 } }
   const landscape = createLandscape(shared, heavy)
   const castle = createCastle()
+  const ridges = createRidges()
+  const landmarks = createLandmarks()
   const traveller = createTraveller()
-  scene.add(landscape.group, castle.group, traveller.root)
+  scene.add(ridges.group, landscape.group, castle.group, landmarks.group, traveller.root)
 
   /* ---------- footprints ---------- */
   const printGeometry = new CircleGeometry(1, 14)
@@ -105,7 +100,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   let printed = 0
   traveller.onPlant = (s, side, direction) => {
     roadPoint(s, side * direction * 0.075, spot)
-    spot.y = groundY(spot.x, spot.z) + 0.012
+    spot.y += 0.012
     spot.x += direction * 0.05
     turn.setFromAxisAngle(up, headingAt(s))
     prints.setMatrixAt(printed % PRINTS, place.compose(spot, turn, one))
@@ -125,35 +120,35 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   scene.add(motes)
 
   const eye = new Vector3(),
-    target = new Vector3(),
     at = new Vector3()
-  let goal = 0,
+  let goal = 0, // story time the reader has scrolled to
+    moment = -1, // eased toward it, with the same weight as the traveller
     time = 0,
     narrow = 0,
     pointer = { x: 0, y: 0 }
   const drift = { x: 0, y: 0 }
 
-  function advance(dt: number) {
+  /* One tick of the world. `draw` is off when fast-forwarding. */
+  function advance(dt: number, draw = true) {
     time += dt
     shared.time.value = time
-    traveller.step(goal * PATH_LENGTH, time, dt)
+    moment = moment < 0 ? goal : damp(moment, goal, 5, dt)
+    traveller.step(roadAt(goal), time, dt)
     const s = traveller.s
-    const progress = clamp01(s / PATH_LENGTH)
-    castle.update(time, progress)
+    castle.update(time, moment)
 
-    camera.fov = cameraAt(s, narrow, eye, target)
-    camera.updateProjectionMatrix()
+    const frame = frameAt(moment, s, narrow, eye)
+    applyFrame(camera, eye, frame)
     drift.x = damp(drift.x, pointer.x, 2.5, dt)
     drift.y = damp(drift.y, pointer.y, 2.5, dt)
-    camera.position.copy(eye)
-    camera.position.y += Math.sin(time * 0.5) * 0.02 - drift.y * 0.16
-    camera.lookAt(target)
     camera.translateX(drift.x * 0.3 + Math.sin(time * 0.37) * 0.025)
+    camera.translateY(Math.sin(time * 0.5) * 0.02 - drift.y * 0.16)
+    fog.near = frame.near
+    fog.far = frame.far
+    ridges.update(smooth(62, 125, frame.far))
 
     roadPoint(s, 0, at)
-    // the mist lifts a little as the road goes on
-    fog.near = mix(9, 14, progress)
-    fog.far = mix(44, 92, progress)
+    ridges.group.position.copy(at)
     sun.target.position.copy(at).x += 7
     sun.position.copy(sun.target.position).add(SUN_FROM)
 
@@ -168,7 +163,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
       )
     }
     p.needsUpdate = true
-    renderer.render(scene, camera)
+    if (draw) renderer.render(scene, camera)
   }
 
   let frame = 0,
@@ -183,8 +178,9 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
 
   return {
     advance,
-    setProgress(p: number) {
-      goal = clamp01(p)
+    /* T in authored seconds, 0..TOTAL. */
+    setMoment(T: number) {
+      goal = T
     },
     setPointer(x: number, y: number) {
       pointer = { x, y }
@@ -202,6 +198,8 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
       motes.material.color.set(dark ? p.glow : p.rock)
       motes.material.blending = dark ? AdditiveBlending : 1
       landscape.paint(p)
+      landmarks.paint(p)
+      ridges.paint(p)
       castle.paint(p)
       traveller.paint(p)
     },

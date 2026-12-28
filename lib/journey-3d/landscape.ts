@@ -16,17 +16,20 @@ import {
   Vector3,
 } from 'three'
 import type { Palette } from './palette'
+import { sightLines } from './camera'
 import {
-  PATH_LENGTH,
-  cameraAt,
-  castleBase,
+  PATH_GLSL,
+  ROAD_END,
+  X_START,
   clamp01,
+  fromRavine,
   groundY,
   mix,
   pathZ,
   rnd,
-  roadPoint,
+  sAt,
   smooth,
+  xAt,
 } from './path'
 
 export type Shared = { time: { value: number } }
@@ -108,9 +111,9 @@ function addWind(material: MeshLambertMaterial, shared: Shared) {
 }
 
 function buildGround(detail: number) {
-  const x0 = -34,
-    x1 = PATH_LENGTH + 88,
-    depth = 170
+  const x0 = X_START,
+    x1 = xAt(ROAD_END) + 78,
+    depth = 180
   const g = new PlaneGeometry(
     x1 - x0,
     depth,
@@ -129,19 +132,27 @@ function buildGround(detail: number) {
   }
   g.computeVertexNormals()
 
-  const trail = { value: new Color() }
+  const trail = { value: new Color() },
+    crag = { value: new Color() }
   const material = new MeshLambertMaterial()
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTrail = trail
+    shader.uniforms.uCrag = crag
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vLand;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLand;\nvarying float vFlat;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvLand = position.xz;\nvFlat = normal.y;',
+      )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         varying vec2 vLand;
+        varying float vFlat;
         uniform vec3 uTrail;
+        uniform vec3 uCrag;
+        ${PATH_GLSL}
         float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
         float grain(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -153,28 +164,51 @@ function buildGround(detail: number) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float road = 2.4 * sin(vLand.x * 0.06) + 0.9 * sin(vLand.x * 0.13 + 1.0);
         float rough = grain(vLand * 2.2) * 0.5 + grain(vLand * 9.0) * 0.25;
-        float off = abs(vLand.y - road) + (rough - 0.37) * 0.7;
+        float off = abs(vLand.y - roadZ(vLand.x)) + (rough - 0.37) * 0.7;
         diffuseColor.rgb = mix(uTrail, diffuseColor.rgb, smoothstep(0.38, 0.95, off));
+        // steep ground sheds its cover and shows rock
+        float bare = 1.0 - smoothstep(0.62, 0.86, vFlat + (grain(vLand * 0.9) - 0.5) * 0.16);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uCrag * (0.75 + 0.5 * grain(vLand * 3.0)), bare);
         diffuseColor.rgb *= 0.95 + 0.1 * grain(vLand * 1.1) + 0.04 * grain(vLand * 24.0);`,
       )
   }
   const mesh = new Mesh(g, material)
   mesh.receiveShadow = true
-  return { mesh, trail }
+  return { mesh, trail, crag }
 }
 
-/* Where the camera and the traveller will be, so nothing is ever planted on top of them. */
-function sightLines() {
-  const lines: { eye: Vector3; walker: Vector3 }[] = []
-  for (let s = 0; s <= PATH_LENGTH; s += 1) {
-    const eye = new Vector3()
-    cameraAt(s, 0, eye, new Vector3())
-    lines.push({ eye, walker: roadPoint(s) })
-  }
-  return lines
+/* The forest changes along the way. density: share of candidates kept; clear: open ground either
+   side of the road; tall: scale. Read between rows by distance walked. */
+const WOODS = [
+  //  s, density, clear, tall
+  [-40, 1, 2.3, 1],
+  [16, 1, 2.6, 1],
+  [30, 0.9, 7, 1],
+  [44, 0.55, 8, 1],
+  [52, 0.12, 17, 0.9],
+  [66, 0.16, 15, 0.9],
+  [74, 0.9, 6, 1.05],
+  [92, 0.75, 7, 1],
+  [103, 0.3, 9, 0.7],
+  [110, 0.05, 13, 0.6],
+  [120, 0.1, 13, 0.6],
+  [130, 0.6, 9, 0.85],
+  [148, 0.42, 9, 0.8],
+  [172, 0.22, 9, 0.7],
+  [198, 0.16, 11, 0.65],
+  [290, 0.2, 20, 0.7],
+]
+function woodsAt(s: number) {
+  let i = 1
+  while (i < WOODS.length - 1 && s > WOODS[i][0]) i++
+  const a = WOODS[i - 1],
+    b = WOODS[i],
+    t = clamp01((s - a[0]) / (b[0] - a[0]))
+  return { density: mix(a[1], b[1], t), clear: mix(a[2], b[2], t), tall: mix(a[3], b[3], t) }
 }
+
+const STRETCH = 48 // metres of forest per batch, so what is out of frame is never drawn
 
 export function createLandscape(shared: Shared, heavy: boolean) {
   const group = new Group()
@@ -185,40 +219,46 @@ export function createLandscape(shared: Shared, heavy: boolean) {
   addWind(treeMaterial, shared)
   const rockMaterial = new MeshLambertMaterial({ flatShading: true })
 
-  const lines = sightLines()
-  const castle = castleBase()
-  const blocked = (x: number, z: number, reach: number) =>
+  const lines = heavy ? sightLines(0) : [...sightLines(0), ...sightLines(1)]
+  const blocked = (x: number, z: number, size: number) =>
     lines.some(({ eye, walker }) => {
       const dx = walker.x - eye.x,
         dz = walker.z - eye.z
       const t = clamp01(((x - eye.x) * dx + (z - eye.z) * dz) / (dx * dx + dz * dz))
-      if (Math.hypot(x - eye.x, z - eye.z) < reach * 3.2) return true // boughs across the lens
-      return Math.hypot(x - eye.x - dx * t, z - eye.z - dz * t) < reach
+      if (Math.hypot(x - eye.x, z - eye.z) < 2.5 + size * 0.75) return true // boughs across the lens
+      return Math.hypot(x - eye.x - dx * t, z - eye.z - dz * t) < 0.6 + size * 0.16
     })
 
-  const variants = heavy ? 5 : 3
-  const slots: Matrix4[][] = Array.from({ length: variants }, () => [])
-  const wanted = heavy ? 1900 : 700
+  const x0 = X_START + 4,
+    x1 = xAt(ROAD_END) + 74
+  const geometries = Array.from({ length: heavy ? 5 : 3 }, (_, v) =>
+    coniferGeometry(v * 17 + 3, heavy ? 9 : 7, heavy ? 8 : 6),
+  )
+  const batches = new Map<string, { variant: number; list: Matrix4[] }>()
+  const wanted = heavy ? 3700 : 1500
   const up = new Vector3(0, 1, 0),
     q = new Quaternion()
   for (let i = 0; i < wanted; i++) {
-    const x = mix(-32, PATH_LENGTH + 84, rnd(i * 1.31 + 5))
+    const x = mix(x0, x1, rnd(i * 1.31 + 5))
+    const woods = woodsAt(sAt(x))
+    if (rnd(i * 6.7 + 3) > woods.density) continue
     const spread = Math.pow(rnd(i * 2.17 + 11), 1.35) * 62
     const far = rnd(i * 3.7 + 2) > 0.5
     // set back on the far side at first, so mist can gather behind the opening words
-    const verge = far ? mix(6.5, 3, smooth(8, 30, x)) : 2.3
-    const z = pathZ(x) + (far ? -1 : 1) * (verge + spread)
-    // the forest thins toward the end of the road and opens a view to the castle
-    const t = clamp01((x - PATH_LENGTH) / (castle.x - PATH_LENGTH))
-    const toCastle = Math.abs(z - mix(pathZ(PATH_LENGTH) + 3, castle.z, t))
-    const open = smooth(24, PATH_LENGTH, x)
-    if (toCastle < open * 15 * mix(0.6, 1.3, rnd(i + 0.5))) continue
-    if (blocked(x, z, 1.5)) continue
+    const verge = Math.max(woods.clear, far ? mix(6.5, 3, smooth(8, 30, x)) : 0)
+    const z = pathZ(x) + (far ? -1 : 1) * (verge * mix(0.85, 1.4, rnd(i + 0.5)) + spread)
     const size =
-      mix(3.4, 8.6, Math.pow(rnd(i * 5.3 + 1), 1.3)) * mix(0.75, 1.1, clamp01(spread / 9))
+      mix(3.4, 8.6, Math.pow(rnd(i * 5.3 + 1), 1.3)) *
+      mix(0.75, 1.1, clamp01(spread / 9)) *
+      woods.tall
+    if (fromRavine(x, z) < 9.5 || blocked(x, z, size)) continue
     const girth = size * mix(0.9, 1.25, rnd(i * 9.1))
     q.setFromAxisAngle(up, rnd(i * 4.4) * Math.PI * 2)
-    slots[i % variants].push(
+    const variant = i % geometries.length
+    const key = `${variant}:${Math.floor(x / STRETCH)}`
+    const batch = batches.get(key) ?? { variant, list: [] }
+    batches.set(key, batch)
+    batch.list.push(
       new Matrix4().compose(
         new Vector3(x, groundY(x, z) - 0.05, z),
         q,
@@ -226,26 +266,29 @@ export function createLandscape(shared: Shared, heavy: boolean) {
       ),
     )
   }
-  slots.forEach((list, v) => {
-    const geometry = coniferGeometry(v * 17 + 3, heavy ? 9 : 7, heavy ? 8 : 6)
-    const trees = new InstancedMesh(geometry, treeMaterial, list.length)
+  batches.forEach(({ variant, list }) => {
+    const trees = new InstancedMesh(geometries[variant], treeMaterial, list.length)
     list.forEach((m, i) => trees.setMatrixAt(i, m))
+    trees.computeBoundingSphere()
     trees.castShadow = true
     trees.receiveShadow = heavy
-    trees.frustumCulled = false
     group.add(trees)
   })
 
-  const rockCount = heavy ? 150 : 60
+  const rockCount = heavy ? 400 : 180
   const rocks = new InstancedMesh(new DodecahedronGeometry(1, 0), rockMaterial, rockCount)
+  rocks.count = 0
+  rocks.frustumCulled = false
   for (let i = 0; i < rockCount; i++) {
-    const x = mix(-10, PATH_LENGTH + 20, rnd(i * 7.7 + 0.3))
+    const x = mix(-10, xAt(ROAD_END) + 24, rnd(i * 7.7 + 0.3))
     const side = rnd(i * 6.1 + 4) > 0.5 ? 1 : -1
-    const z = pathZ(x) + side * (0.95 + Math.pow(rnd(i * 2.9 + 8), 2) * 9)
-    const r = mix(0.05, 0.34, Math.pow(rnd(i * 8.3), 3))
+    // boulders on the high ground, pebbles in the woods, and none of them in the way
+    const r = mix(0.05, mix(0.34, 0.58, smooth(95, 150, x)), Math.pow(rnd(i * 8.3), 3))
+    const z = pathZ(x) + side * (0.85 + r * 2.2 + Math.pow(rnd(i * 2.9 + 8), 2) * 11)
+    if (fromRavine(x, z) < 8) continue
     q.setFromAxisAngle(new Vector3(rnd(i), 1, rnd(i + 3)).normalize(), rnd(i * 3.3) * 6)
     rocks.setMatrixAt(
-      i,
+      rocks.count++,
       new Matrix4().compose(
         new Vector3(x, groundY(x, z) + r * 0.15, z),
         q,
@@ -261,6 +304,7 @@ export function createLandscape(shared: Shared, heavy: boolean) {
     paint(p: Palette) {
       ground.mesh.material.color.set(p.ground)
       ground.trail.value.set(p.trail)
+      ground.crag.value.set(p.rock)
       treeMaterial.color.set(p.tree)
       rockMaterial.color.set(p.rock)
     },
