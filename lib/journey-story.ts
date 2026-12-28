@@ -85,6 +85,11 @@ const earlyJourney: JourneyStep[] = [
     role: 'Professional Ready',
     company: 'Graduated · 8.78 CGPA',
     summary: 'Ready to contribute to innovative software solutions.',
+    details: [
+      'Completed a B.E. in ECE at Panimalar Engineering College, 2020 to 2024, with 8.78 CGPA.',
+      'Created M.A.I.D, a cleaning robot built on Arduino, in 2022.',
+      'Mastered languages and frameworks through practical projects in 2023.',
+    ],
     icon: GraduationCap,
   },
 ]
