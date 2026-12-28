@@ -15,6 +15,8 @@ const step = (id: string): JourneyStep => {
   return found
 }
 
+export type Emblem = 'star' | 'book' | 'banner' | 'badge'
+
 export type Beat = {
   at: number
   out: number
@@ -24,6 +26,8 @@ export type Beat = {
   body?: string
   role?: string // the job title, for the beats that are jobs
   results?: Result[]
+  ai?: string[] // for a job: the AI concepts and tools of it
+  emblem?: Emblem // for a milestone: what is mounted over its name
   side?: 'left' | 'right'
   align?: 'center'
   italic?: boolean
@@ -40,8 +44,13 @@ const facts = (id: string) => {
 }
 /* The same, for a job: with the title held and what came of it. */
 const job = (id: string) => {
+  const { role, results, ai } = step(id)
+  return { ...facts(id), role, results, ai }
+}
+/* And for a milestone, which goes by its own name. */
+const milestone = (id: string, emblem: Emblem) => {
   const { role, results } = step(id)
-  return { ...facts(id), role, results }
+  return { ...facts(id), title: [role], results, emblem }
 }
 
 const beginning = step('beginning')
@@ -150,7 +159,14 @@ export const beats: Beat[] = [
 
   {
     at: 52.7,
-    out: 55.3,
+    out: 55.9,
+    sign: 'Star collected',
+    ...milestone('award', 'star'),
+  },
+
+  {
+    at: 57.1,
+    out: 61.9,
     sign: 'Current quest',
     ...job('associate'),
     here: true,
@@ -159,8 +175,30 @@ export const beats: Beat[] = [
   },
 
   {
-    at: 56.4,
-    out: 58,
+    at: 63.1,
+    out: 66.5,
+    sign: 'New skills unlocked',
+    ...milestone('courses', 'book'),
+  },
+
+  {
+    at: 67.7,
+    out: 71.1,
+    sign: 'New allies met',
+    ...milestone('summit', 'banner'),
+  },
+
+  {
+    at: 72.3,
+    out: 75.2,
+    sign: 'Rare badge earned',
+    ...milestone('azure', 'badge'),
+    size: 80,
+  },
+
+  {
+    at: 76.4,
+    out: 78,
     sign: 'Next level',
     ...facts('future'),
     italic: true,
@@ -181,6 +219,8 @@ export const continuesCard = {
   ] as [string, string][],
 }
 
+/* Marks the job he is in now. Later milestones follow it, so it cannot say "you are here". */
+export const hereLabel = 'Current role'
 export const invitation = 'Scroll to walk the road'
 export const chapterOneLabel = 'Chapter one · still being written'
 export const chapterTwoLabel = 'Chapter two · the road ahead'

@@ -299,11 +299,19 @@ export const journey = [
       },
       { value: 'Led', label: 'the Next.js architecture migration' },
     ],
+    ai: [
+      'Agents',
+      'Multi-agent workflows',
+      'LangChain',
+      'LangGraph',
+      'Claude Code',
+      'GitHub Copilot',
+    ],
   },
   {
     id: 'trainee',
-    date: 'May 2025 — June 2026',
-    role: 'Software Engineer',
+    date: 'May 2025 — May 2026',
+    role: 'Graduate Engineering Trainee',
     company: 'Synergech Technologies',
     side: 'right',
     summary:
@@ -319,31 +327,35 @@ export const journey = [
       { value: '~80%', label: 'faster access approvals, with InfraGenie' },
       { value: '90–98%', label: 'less review time, with RiskGuard AI' },
     ],
+    ai: ['RAG', 'MCP', 'AI SDK', 'Azure AI Foundry', 'Azure OpenAI'],
   },
   {
     id: 'on-job',
     date: 'February 2025 — April 2025',
-    role: 'Software Engineer Intern',
+    role: 'On Job Trainee',
     company: 'Synergech Technologies',
     side: 'left',
     summary:
-      'Built AI-assisted document processing, workflow automation, and backend integrations for enterprise proof-of-concepts.',
+      'Worked on intelligent document extraction, chatbots, and AI-driven testing for enterprise workflows.',
     details: [
-      'Built AI-assisted document processing, workflow automation, and backend integrations.',
-      'Worked on enterprise proof-of-concepts involving AI, APIs, and scalable applications.',
+      'Contributed to an intelligent document extraction and chatbot-based system for faster processing of domain-specific documents.',
+      'Helped build an autonomous testing platform that uses AI to validate UI behaviour across environments.',
+      'Supported cloud infrastructure setup, automation workflows, and reliability planning for production applications.',
     ],
+    ai: ['LLM chatbots', 'Document extraction', 'Testing agents'],
   },
   {
     id: 'intern',
     date: 'August 2024 — January 2025',
-    role: 'Graduate Engineer Trainee',
+    role: 'Intern',
     company: 'Synergech Technologies',
     side: 'right',
     summary:
-      'Developed Spring Boot and React applications with REST APIs, strengthening backend, database, and system architecture fundamentals.',
+      'Structured training and practical full-stack work: backend services, interfaces, and databases.',
     details: [
-      'Developed Spring Boot and React applications with REST APIs.',
-      'Strengthened backend, database, and system architecture fundamentals.',
+      'Built and deployed full-stack applications with backend services, frontend interfaces, and database integrations.',
+      'Applied loosely coupled design and MVC patterns in real projects.',
+      'Strengthened foundations in backend development, frontend performance, and clean coding practices.',
     ],
   },
 ]
@@ -353,16 +365,16 @@ export const achievements = [
 ]
 
 export const certifications = [
+  {
+    title: 'Microsoft Certified: Azure AI Apps and Agents Developer Associate (AI-103)',
+    issuer: 'Microsoft',
+    date: 'November 2026',
+  },
   { title: 'Claude Code in Action', issuer: 'Anthropic' },
   { title: 'Building with the Claude API', issuer: 'Anthropic' },
   { title: 'Introduction to Model Context Protocol', issuer: 'Anthropic' },
   { title: 'Model Context Protocol: Advanced Topics', issuer: 'Anthropic' },
   { title: 'Introduction to Agent Skills', issuer: 'Anthropic' },
-  {
-    title: 'Microsoft Certified: Azure AI Engineer Associate (AI-102)',
-    issuer: 'Microsoft',
-    status: 'In progress',
-  },
 ]
 
 const rawPosts = [

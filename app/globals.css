@@ -41,8 +41,9 @@
   --color-muted: var(--muted);
   --color-border: var(--line);
   --color-primary: var(--ink);
-  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* Poppins site-wide, loaded in app/layout.tsx. */
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -594,7 +595,7 @@ h2 {
 }
 .hero h1 em,
 h2 em {
-  font-family: Georgia, serif;
+  font-family: var(--font-sans);
   font-weight: 400;
 }
 .hero-lede {
@@ -1192,7 +1193,7 @@ h2 em {
   margin: 0;
 }
 .subpage-hero h1 em {
-  font-family: Georgia, serif;
+  font-family: var(--font-sans);
   font-weight: 400;
 }
 .subpage-lede {
@@ -2882,7 +2883,7 @@ html.lenis body {
 /* Journey scene — the design composition driven by ScrollTrigger. Artwork and typography each live in a 1920x1080 box that is cover-scaled to the viewport, so they stay locked to each other. */
 .journey-scene {
   position: relative;
-  height: 1800vh;
+  height: 2390vh;
   --j-scale: 1;
 }
 .journey-stage {
@@ -2911,7 +2912,7 @@ html.lenis body {
 .journey-type {
   z-index: 1;
   pointer-events: none;
-  font-family: var(--j-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 .journey-type[data-flow] {
   inset: 0;
@@ -2921,7 +2922,7 @@ html.lenis body {
 }
 .j-eyebrow {
   font:
-    500 15px/1.3 var(--j-sans),
+    500 15px/1.3 var(--font-poppins),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -2936,11 +2937,20 @@ html.lenis body {
 }
 .j-body {
   font:
-    400 23px/1.55 var(--j-sans),
+    400 23px/1.55 var(--font-poppins),
     ui-sans-serif,
     system-ui,
     sans-serif;
   text-wrap: pretty;
+}
+.j-ai {
+  max-width: 560px;
+  margin: 14px 0 0;
+  font:
+    500 17px/1.5 var(--font-poppins),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
 }
 .j-card-key {
   font:
@@ -2950,19 +2960,19 @@ html.lenis body {
 }
 .j-card-val {
   font:
-    400 19px/1.5 var(--j-sans),
+    400 19px/1.5 var(--font-poppins),
     ui-sans-serif,
     system-ui,
     sans-serif;
 }
 .j-here {
   display: inline-block;
-  margin-top: 22px;
+  margin: -6px 0 -6px 16px;
   padding: 5px 11px;
   background: transparent;
   border: 1px solid currentColor;
   font:
-    500 11px var(--j-sans),
+    500 11px var(--font-poppins),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -2974,7 +2984,7 @@ html.lenis body {
   left: 132px;
   bottom: 88px;
   font:
-    500 13px var(--j-sans),
+    500 13px var(--font-poppins),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -2983,7 +2993,7 @@ html.lenis body {
 }
 @media (max-width: 800px) {
   .journey-scene {
-    height: 1430vh;
+    height: 1890vh;
   }
   .journey-intro .subpage-hero {
     padding-top: 32px;
@@ -3004,6 +3014,12 @@ html.lenis body {
   }
   .journey-type[data-flow] .j-body {
     font-size: clamp(15px, 3.8vw, 18px);
+  }
+  .journey-type[data-flow] .j-ai {
+    font-size: 14px;
+  }
+  .journey-type[data-flow] .j-here {
+    margin: 10px 0 0;
   }
   .journey-type[data-flow] .j-card-key {
     font-size: 26px;
@@ -3087,6 +3103,16 @@ html.lenis body {
   font-size: 15px;
   line-height: 1.6;
 }
+.journey-tl-ai {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.journey-tl-ai b {
+  margin-right: 4px;
+  color: var(--foreground);
+}
 .journey-tl-details {
   margin-top: 12px;
   font-size: 14px;
@@ -3118,7 +3144,7 @@ html.lenis body {
 }
 .j3d-scene {
   position: relative;
-  height: 2600vh;
+  height: 3460vh;
 }
 .j3d-stage {
   position: sticky;
@@ -3142,7 +3168,7 @@ html.lenis body {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  font-family: var(--j-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 .j3d-beat {
   position: absolute;
@@ -3257,6 +3283,14 @@ html.lenis body {
   text-transform: uppercase;
   color: #ffd88f;
 }
+.j3d-emblem {
+  display: block;
+  width: 2.7em;
+  height: 2.7em;
+  margin: 0.1em auto 0.35em;
+  fill: #ffd88f;
+  filter: drop-shadow(0 1px 0 #7d4f16) drop-shadow(0 2px 2px rgb(24 10 0 / 80%));
+}
 .j3d-head h2 {
   margin: 0;
   font:
@@ -3329,6 +3363,24 @@ html.lenis body {
   margin: 0;
   line-height: 1.35;
 }
+/* the tools of a job, cut in below a scored line */
+.j3d-facts .j3d-ai {
+  margin-top: 0.55em;
+  padding-top: 0.5em;
+  border-top: 1px solid rgb(255 216 143 / 34%);
+  font-size: 0.94em;
+}
+.j3d-ai span {
+  white-space: nowrap;
+}
+.j3d-ai b {
+  margin-right: 0.35em;
+  font:
+    800 1.1em/1.2 var(--j-carved),
+    Georgia,
+    serif;
+  color: #ffd88f;
+}
 .dark .j3d-hang {
   filter: brightness(0.84) drop-shadow(0 0.7em 0.7em rgb(0 6 12 / 55%));
 }
@@ -3398,7 +3450,7 @@ html.lenis body {
   background: var(--ink);
   color: var(--on-ink);
   font:
-    500 14px var(--j-sans),
+    500 14px var(--font-poppins),
     ui-sans-serif,
     system-ui,
     sans-serif;
@@ -3417,6 +3469,372 @@ html.lenis body {
 .j3d-skip[data-gone='true'] {
   visibility: hidden;
   opacity: 0;
+}
+/* the button on a campfire: `journey-3d-scene.tsx` moves its corner to the middle of the flames. The
+   tag hangs above them, and leans (`--lean`) to stay on the screen when they are near the edge */
+.j3d-camp {
+  position: absolute;
+  top: -64px;
+  left: -64px;
+  z-index: 1;
+  width: 128px;
+  height: 128px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.45s ease,
+    visibility 0.45s;
+}
+.j3d-camp[data-shown='true'] {
+  visibility: visible;
+  opacity: 1;
+}
+.j3d-camp:focus-visible {
+  outline: none; /* drawn round its tag instead */
+}
+.j3d-camp > span {
+  position: absolute;
+  bottom: calc(100% - 14px);
+  left: 50%;
+  padding: 10px 22px 12px;
+  border: 0 solid transparent;
+  border-image: url('/journey/plank-a.webp') 40 80 fill / 10px 20px;
+  font:
+    800 13px/1.3 var(--j-carved),
+    Georgia,
+    serif;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(24 10 0 / 90%);
+  color: #ffd88f;
+  filter: drop-shadow(0 4px 8px rgb(20 10 0 / 45%));
+  translate: calc(-50% + var(--lean, 0px)) 0;
+  transition:
+    transform 0.25s ease,
+    color 0.25s ease;
+}
+/* a scrap of string, down to the fire */
+.j3d-camp > span::after {
+  content: '';
+  position: absolute;
+  top: calc(100% - 3px);
+  left: calc(50% - var(--lean, 0px));
+  width: 2px;
+  height: 16px;
+  background: linear-gradient(#caa566, rgb(202 165 102 / 0%));
+}
+.j3d-camp:hover > span,
+.j3d-camp:focus-visible > span {
+  color: #fff1d6;
+  transform: translateY(-4px);
+}
+.j3d-camp:focus-visible > span {
+  outline: 2px solid #ffd88f;
+  outline-offset: 3px;
+}
+
+/* the paper it opens. Its torn edges are one picture that repeats along every side
+   (public/journey/tex/SOURCES.md), so it can be as long as what is written on it */
+.j3d-dialog {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: #3b2411;
+}
+.j3d-dialog::backdrop {
+  background: rgb(16 9 3 / 74%);
+}
+.j3d-reader {
+  height: 100%;
+  overflow: hidden scroll;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8a6233 transparent;
+  padding: clamp(10px, 3vh, 36px) 16px;
+}
+.j3d-reader:focus-visible {
+  outline: none;
+}
+.j3d-paper {
+  --inset: clamp(48px, 11vw, 150px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(1060px, 100%);
+  /* always a little to scroll, or a finger on it would move the page behind instead */
+  min-height: calc(100% + 1px);
+  margin: 0 auto;
+  padding: 62px var(--inset) 70px;
+  font:
+    400 clamp(20px, 1.3vw, 24px) / 1.5 var(--j-serif),
+    Georgia,
+    serif;
+}
+.j3d-paper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 0 solid transparent;
+  border-image: url('/journey/paper.webp') 64 fill / 58px round;
+  filter: drop-shadow(0 18px 30px rgb(10 5 0 / 55%));
+}
+.j3d-paper > :last-child {
+  margin-top: auto;
+}
+.j3d-paper p,
+.j3d-paper ul,
+.j3d-paper ol,
+.j3d-paper dl,
+.j3d-paper dd {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.j3d-paper header {
+  text-align: center;
+  text-wrap: balance;
+}
+.j3d-paper h2,
+.j3d-paper h3,
+.j3d-paper-sign,
+.j3d-paper dt {
+  font-family: var(--j-carved), Georgia, serif;
+  font-weight: 800;
+}
+.j3d-paper h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(27px, 5.2vw, 46px);
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+  color: #2c1808;
+}
+.j3d-paper h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  color: #2c1808;
+}
+.j3d-paper-sign {
+  font-size: 13px;
+  line-height: 1.4;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8a2c14;
+}
+.j3d-paper-date,
+.j3d-paper-where {
+  font-style: italic;
+  color: #6a451f;
+}
+.j3d-flourish {
+  display: block;
+  width: min(240px, 70%);
+  margin: 16px auto 0;
+  fill: #8a2c14;
+  stroke: #8a5a2a;
+  stroke-width: 1.2;
+}
+.j3d-paper-lede {
+  margin-top: 22px !important;
+  font-size: 1.22em;
+  line-height: 1.38;
+  text-align: center;
+  text-wrap: balance;
+}
+.j3d-paper section,
+.j3d-paper-trail,
+.j3d-paper footer {
+  padding-top: 30px !important;
+}
+.j3d-paper section li {
+  position: relative;
+  padding-left: 1.5em;
+}
+.j3d-paper section li + li {
+  margin-top: 0.55em;
+}
+.j3d-paper section li::before {
+  content: '';
+  position: absolute;
+  top: 0.55em;
+  left: 0.2em;
+  width: 0.46em;
+  height: 0.46em;
+  background: #8a2c14;
+  rotate: 45deg;
+}
+.j3d-paper dl > div {
+  display: grid;
+  grid-template-columns: 5.4em 1fr;
+  align-items: baseline;
+}
+.j3d-paper dt {
+  color: #8a2c14;
+}
+/* the way they came: a dotted line down the side, and a cross at every halt */
+.j3d-paper-trail li {
+  position: relative;
+  padding: 0 0 26px 46px;
+}
+.j3d-paper-trail li:last-child {
+  padding-bottom: 0;
+}
+.j3d-paper-trail li::before {
+  content: '';
+  position: absolute;
+  top: 34px;
+  bottom: -2px;
+  left: 14px;
+  border-left: 3px dotted #a5713a;
+}
+.j3d-paper-trail li:last-child::before {
+  bottom: 6px;
+}
+.j3d-paper-trail li::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 19px;
+  height: 19px;
+  background:
+    linear-gradient(45deg, transparent 43%, #8a2c14 43% 57%, transparent 57%),
+    linear-gradient(-45deg, transparent 43%, #8a2c14 43% 57%, transparent 57%);
+}
+.j3d-paper-trail h3,
+.j3d-paper footer h3 {
+  margin: 0;
+}
+.j3d-paper footer {
+  text-align: center;
+}
+.j3d-paper footer::before {
+  content: '';
+  display: block;
+  margin: 0 auto 22px;
+  width: 62%;
+  border-top: 1px solid rgb(138 90 42 / 55%);
+}
+
+/* the wax it was sealed with. It keeps to the top corner however far down the paper has been read */
+.j3d-seal-rail {
+  position: sticky;
+  top: 42px;
+  z-index: 1;
+  height: 0;
+  margin-right: calc(24px - var(--inset));
+  text-align: right;
+}
+.j3d-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-top: -36px;
+  padding: 0;
+  border: 0;
+  border-radius: 47% 53% 50% 50% / 52% 46% 54% 48%;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 0 19px,
+      rgb(70 8 4 / 55%) 20px 21px,
+      transparent 23px
+    ),
+    radial-gradient(circle at 34% 28%, #d5472f, #9c2413 48%, #6d130a);
+  box-shadow:
+    inset 0 2px 3px rgb(255 190 160 / 45%),
+    inset 0 -4px 6px rgb(60 6 2 / 55%),
+    0 3px 7px rgb(40 14 2 / 55%);
+  cursor: pointer;
+  transition: scale 0.2s ease;
+}
+.j3d-seal svg {
+  width: 24px;
+  fill: none;
+  stroke: #ffe3c8;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.j3d-seal:hover {
+  scale: 1.07;
+}
+.j3d-seal:focus-visible {
+  outline: 3px solid #2c1808;
+  outline-offset: 3px;
+}
+
+/* unrolled from the top, the last of the roll going down ahead of what it uncovers */
+.j3d-roll {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(1106px, 100vw - 4px);
+  height: 46px;
+  margin-top: -23px;
+  border-radius: 23px / 50%;
+  background: linear-gradient(#8d6431, #ecd6a4 28%, #d9ba7f 52%, #7a5021 88%, #50310f);
+  box-shadow: 0 12px 20px rgb(12 6 0 / 50%);
+  pointer-events: none;
+  opacity: 0;
+}
+.j3d-dialog[open] .j3d-reader {
+  animation: j3d-unroll 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+.j3d-dialog[open] .j3d-roll {
+  animation: j3d-roll 0.85s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+.j3d-dialog[open]::backdrop {
+  animation: j3d-dim 0.4s ease both;
+}
+@keyframes j3d-unroll {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes j3d-roll {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  88% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100dvh);
+  }
+}
+@keyframes j3d-dim {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .j3d-dialog[open] .j3d-reader,
+  .j3d-dialog[open]::backdrop {
+    animation: none;
+  }
+  .j3d-roll {
+    display: none;
+  }
 }
 .j3d-chapter {
   position: absolute;
@@ -3438,7 +3856,7 @@ html.lenis body {
 }
 @media (max-width: 800px) {
   .j3d-scene {
-    height: 2060vh;
+    height: 2735vh;
   }
   .j3d-board,
   .j3d-board[data-side='right'] {
@@ -3461,6 +3879,32 @@ html.lenis body {
   .j3d-skip {
     right: 24px;
     bottom: 80px;
+  }
+  /* a fire is low on a tall screen, just where this would lie over it */
+  .j3d-stage:has(.j3d-camp[data-shown='true']) .j3d-skip {
+    visibility: hidden;
+    opacity: 0;
+  }
+  .j3d-reader {
+    padding: 8px 4px;
+  }
+  .j3d-paper {
+    --inset: clamp(38px, 11vw, 84px);
+    padding-block: 54px 58px;
+    font-size: 19px;
+  }
+  .j3d-paper::before {
+    border-image-width: 46px;
+  }
+  .j3d-paper h2 {
+    padding: 0 20px;
+  }
+  .j3d-seal {
+    width: 48px;
+    height: 48px;
+  }
+  .j3d-seal-rail {
+    margin-right: calc(6px - var(--inset));
   }
   .j3d-chapter {
     bottom: 28px;

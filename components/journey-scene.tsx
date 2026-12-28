@@ -23,6 +23,7 @@ import {
   chapterOneLabel,
   chapterTwoLabel,
   continuesCard,
+  hereLabel,
   type Beat as BeatItem,
 } from '@/lib/journey-beats'
 import { warp } from '@/lib/journey-pacing'
@@ -796,9 +797,50 @@ function Horizon({ T, cam, cue, c }: { T: number; cam: number; cue: Cues; c: Ink
   return <g opacity={o}>{items}</g>
 }
 
-function Walker({ T, cam, cue, c }: { T: number; cam: number; cue: Cues; c: Ink }) {
-  const h = 44 + 34 * ss(0, 29, T)
-  const screenX = interpolate(
+/* ---------- the explorer ----------
+   Every pose is a pure function of T, like the rest of the world. The legs are forward
+   kinematics off one gait phase; the near arm is solved by two-bone IK toward a hand target
+   that blends between story poses (compass, shading his eyes, the lantern, raising it). */
+
+type Pt = { x: number; y: number }
+
+const STEP = 6.4 // gait phase speed, rad per authored second
+const THIGH = 20,
+  SHIN = 20,
+  UPPER_ARM = 15,
+  FOREARM = 14
+
+const bump = (a: number, b: number, c: number, d: number, x: number) =>
+  ss(a, b, x) * (1 - ss(c, d, x))
+const rad = (deg: number) => (deg * Math.PI) / 180
+/* a limb segment hanging from `o` at `deg` from straight down, positive = toward his front */
+const hang = (o: Pt, deg: number, len: number): Pt => ({
+  x: o.x + len * Math.sin(rad(deg)),
+  y: o.y + len * Math.cos(rad(deg)),
+})
+const lerpPt = (a: Pt, b: Pt, t: number): Pt => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+})
+const pts = (...p: Pt[]) => p.map((q) => `${q.x},${q.y}`).join(' ')
+
+/* Two-bone IK. The elbow always bends to the same side, which reads correctly for every pose
+   used here: behind him when the hand hangs low, out in front when it is raised to the brow. */
+function reach(s: Pt, target: Pt, a: number, b: number) {
+  const dx = target.x - s.x,
+    dy = target.y - s.y
+  const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 0.01, a + b - 0.01)
+  const base = Math.atan2(dy, dx)
+  const alpha = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
+  const elbow = { x: s.x + a * Math.cos(base + alpha), y: s.y + a * Math.sin(base + alpha) }
+  const ex = target.x - elbow.x,
+    ey = target.y - elbow.y
+  const el = Math.hypot(ex, ey) || 1
+  return { elbow, hand: { x: elbow.x + (ex / el) * b, y: elbow.y + (ey / el) * b } }
+}
+
+function walkerScreenX(T: number, cue: Cues) {
+  return interpolate(
     [
       0,
       cue.Castle,
@@ -813,57 +855,268 @@ function Walker({ T, cam, cue, c }: { T: number; cam: number; cue: Cues; c: Ink 
     [W * 0.4, W * 0.4, W * 0.31, W * 0.31, W * 0.345, W * 0.36, W * 0.38, W * 0.4, W * 0.415],
     Easing.easeInOutCubic,
   )(T)
-  const stride = clamp(
+}
+function walkerStride(T: number, cue: Cues) {
+  return clamp(
     1 -
       ss(cue.Castle + 0.4, cue.Castle + 2.4, T) +
       ss(cue.ChapterTwo - 0.4, cue.ChapterTwo + 1.6, T),
     0.12,
     1,
   )
-  const swing = Math.sin(T * 6.4) * stride
-  const bob = Math.sin(T * 12.8) * 1.4 * stride
-  const lean = interpolate(
-    [0, 18, 24, 29, cue.ChapterTwo, cue.Climb + 2, cue.Gate + 3, cue.Beyond + 5.4],
-    [7, 5, 2, 0.5, 0.5, 4.5, 3.5, 1],
-    Easing.easeInOutSine,
-  )(T)
-  const packMorph = ss(14, 24, T)
+}
+const walkerScale = (T: number) => (44 + 34 * ss(0, 29, T)) / 100
+/* the storm on the bridge: he bows his head and leans into it */
+const stormWeight = (T: number, cue: Cues) =>
+  bump(cue.Storm - 0.7, cue.Storm + 0.5, cue.Engineer - 1.3, cue.Engineer - 0.1, T)
+
+function Walker({ T, cam, cue, c }: { T: number; cam: number; cue: Cues; c: Ink }) {
+  const s = walkerScale(T)
+  const screenX = walkerScreenX(T, cue)
+  const stride = walkerStride(T, cue)
+  const storm = stormWeight(T, cue)
+  const q = T * STEP // near-leg gait phase; the far leg runs half a cycle behind
+  const bob = Math.sin(q * 2) * 1.4 * stride
+  const lean =
+    interpolate(
+      [0, 18, 24, 29, cue.ChapterTwo, cue.Climb + 2, cue.Gate + 3, cue.Beyond + 5.4],
+      [7, 5, 2, 0.5, 0.5, 4.5, 3.5, 1],
+      Easing.easeInOutSine,
+    )(T) +
+    storm * 3.5
   const y = walkY(cam + screenX) + 2
-  const s = h / 100
-  const compass = 1 - ss(11, 14, T)
+
+  /* ---- story weights ---- */
+  const compass = 1 - ss(cue.Gateway + 0.5, cue.Gateway + 2.7, T) // reads his compass, school years
+  const lookGate = bump(
+    cue.Gateway - 2.1,
+    cue.Gateway - 1.1,
+    cue.Gateway + 0.5,
+    cue.Gateway + 1.5,
+    T,
+  )
+  const shade = bump(cue.Castle + 0.6, cue.Castle + 1.6, cue.Continues - 1, cue.Continues, T)
+  const lookCastle = bump(cue.Gate + 0.2, cue.Gate + 1.4, cue.Gate + 3.8, cue.Gate + 5, T)
+  const raise = bump(cue.Beyond + 0.4, cue.Beyond + 1.4, cue.Beyond + 3.2, cue.Beyond + 4.4, T)
+  const carry = ss(cue.ChapterTwo - 1, cue.ChapterTwo - 0.2, T) // lantern in hand
+  const lit = ss(cue.ChapterTwo + 0.4, cue.ChapterTwo + 1.4, T)
+  const packMorph = ss(cue.FirstJob - 0.5, cue.Engineer + 0.5, T) // satchel -> hiking pack
+  const bedroll = ss(cue.ChapterTwo - 1, cue.ChapterTwo - 0.2, T)
+
+  // degrees, positive tips the cap brim down
+  const gaze =
+    16 * compass * (1 - lookGate) -
+    18 * lookGate +
+    9 * storm -
+    7 * shade -
+    16 * lookCastle -
+    10 * raise +
+    Math.sin(q * 2) * 1.2 * stride
+
+  /* ---- skeleton ---- */
+  const hip = { x: lean * 0.3, y: -39 }
+  const shoulder = { x: lean * 0.92, y: -71 }
+  const head = { x: lean * 1.2, y: -90 + Math.sin(q * 2 + 0.6) * 0.5 * stride }
+
+  const leg = (phase: number) => {
+    const thigh = 24 * Math.sin(phase) * stride
+    // the knee folds while the leg swings forward (cos > 0) and locks for the stance
+    const knee = (6 + 38 * Math.pow(Math.max(0, Math.cos(phase)), 1.5)) * Math.max(stride, 0.15)
+    const kneePt = hang(hip, thigh, THIGH)
+    const shin = thigh - knee
+    const ankle = hang(kneePt, shin, SHIN)
+    const toe = {
+      x: ankle.x + 5 * Math.cos(rad(shin)),
+      y: ankle.y - 5 * Math.sin(rad(shin)),
+    }
+    return pts(hip, kneePt, ankle, toe)
+  }
+
+  // arms swing against their legs
+  const armFK = (phase: number) => {
+    const upper = -18 * Math.sin(phase) * stride + 4
+    const elbow = hang(shoulder, upper, UPPER_ARM)
+    const hand = hang(elbow, upper + 20 + 12 * stride * Math.max(0, -Math.sin(phase)), FOREARM)
+    return { elbow, hand }
+  }
+  const far = armFK(q + Math.PI)
+
+  let target = armFK(q).hand
+  target = lerpPt(target, { x: shoulder.x + 14, y: -56 }, compass)
+  target = lerpPt(target, { x: shoulder.x + 6 - Math.sin(q) * 4 * stride, y: -46 }, carry)
+  target = lerpPt(target, { x: head.x + 11, y: -94 }, shade)
+  target = lerpPt(target, { x: head.x + 40, y: -104 }, raise) // held out ahead, lighting the way
+  const near = reach(shoulder, target, UPPER_ARM, FOREARM)
+
+  /* ---- scarf: trails with his speed, whips in the storm, hangs when he stops ---- */
+  const wind = clamp(0.25 + 0.6 * stride + storm * 0.9, 0, 1.5)
+  const sa = rad(80 - 72 * Math.min(wind, 1)) // angle below horizontal, streaming back
+  const neck = { x: lean * 0.98 - 2, y: -80 }
+  const strand = (n: number, seg: number, phase: number) => {
+    const out: Pt[] = [neck]
+    for (let i = 1; i <= n; i++) {
+      const amp = i * 0.55 * (0.4 + wind)
+      const wave = Math.sin(T * (7 + storm * 9) - i * 0.95 + phase) * amp
+      out.push({
+        x: neck.x - i * seg * Math.cos(sa) + Math.sin(sa) * wave,
+        y: neck.y + i * seg * Math.sin(sa) + Math.cos(sa) * wave,
+      })
+    }
+    return pts(...out)
+  }
+  const seg = 5.2 + storm * 1
+
+  /* ---- gear ---- */
+  const packW = 12 + 5 * packMorph,
+    packH = 22 + 8 * packMorph
+  const packX = lean * 0.85 - 6 - packW,
+    packY = -80 + 2 * (1 - packMorph)
+
+  const swingA = Math.sin(q + 0.8) * 10 * stride + storm * 6 // lantern on its bail, degrees
+  const lantern = hang(near.hand, swingA, 12)
+  const flicker = 0.92 + 0.08 * Math.sin(T * 23) * Math.sin(T * 7.3)
+  const glow =
+    clamp(lit * (0.45 + 0.4 * ss(cue.Climb, cue.Beyond, T)) + raise * 0.25, 0, 1) * flicker * carry
+
   const ink = c(INK)
+  const farInk = c('#4A4A4A')
+  const cloth = c('#3A3A3A')
+  const scarf = c('#5E5E5E')
+  const warm = c(WARM)
+
   return (
     <g transform={`translate(${screenX} ${y + bob}) scale(${s})`}>
-      <g stroke={ink} strokeLinecap="round" fill={ink}>
-        <line x1="0" y1="-38" x2={swing * 15} y2="0" strokeWidth="8" />
-        <line x1="0" y1="-38" x2={-swing * 15} y2="0" strokeWidth="8" />
-        <line x1={lean * 0.4} y1="-40" x2={lean} y2="-78" strokeWidth="15" />
-        <line
-          x1={lean * 0.7}
-          y1="-70"
-          x2={lean - swing * 12}
-          y2={-46 + Math.abs(swing) * 3}
-          strokeWidth="6"
-        />
-        <circle cx={lean * 1.2} cy="-90" r="10.5" />
-        <rect
-          x={lean - 20 - packMorph * 2}
-          y={-78 + packMorph * 4}
-          width={13 + packMorph * 5}
-          height={24 - packMorph * 4}
-          rx={4 - packMorph * 3}
-        />
-        <circle
-          cx={lean - swing * 12}
-          cy={-44 + Math.abs(swing) * 3}
-          r="4"
-          opacity={compass}
-          fill="none"
-          strokeWidth="2"
-        />
+      {glow > 0.01 ? (
+        <ellipse cx={lantern.x} cy={1 - bob / s} rx="46" ry="6" fill={warm} opacity={glow * 0.4} />
+      ) : null}
+      <ellipse cx={hip.x} cy={1 - bob / s} rx="20" ry="3.4" fill={ink} opacity="0.16" />
+      <g strokeLinecap="round" strokeLinejoin="round" fill="none">
+        <polyline points={pts(shoulder, far.elbow, far.hand)} stroke={farInk} strokeWidth="6" />
+        <polyline points={leg(q + Math.PI)} stroke={farInk} strokeWidth="8" />
+        <polyline points={leg(q)} stroke={ink} strokeWidth="8" />
+        <line x1={lean * 0.4} y1="-40" x2={lean} y2="-78" stroke={ink} strokeWidth="15" />
       </g>
+      <rect x={packX} y={packY} width={packW} height={packH} rx={4 - 2.5 * packMorph} fill={ink} />
+      {bedroll > 0.01 ? (
+        <rect
+          x={packX - 1}
+          y={packY - 7}
+          width={packW + 2}
+          height="7"
+          rx="3.5"
+          fill={cloth}
+          opacity={bedroll}
+        />
+      ) : null}
+      {/* the scarf sits over the pack so it reads against the dark silhouette */}
+      <g strokeLinecap="round" strokeLinejoin="round" fill="none" stroke={scarf}>
+        <polyline points={strand(6, seg, 0)} strokeWidth="4.2" />
+        <polyline points={strand(4, seg * 0.9, 1.3)} strokeWidth="3" />
+      </g>
+      <circle cx={head.x} cy={head.y} r="10.5" fill={ink} />
+      <line
+        x1={head.x + 4}
+        y1={head.y - 6.5}
+        x2={head.x + 18}
+        y2={head.y - 4}
+        stroke={ink}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        transform={`rotate(${gaze} ${head.x} ${head.y})`}
+      />
+      {carry > 0.01 ? (
+        <g opacity={carry}>
+          {glow > 0.01 ? (
+            <circle cx={lantern.x} cy={lantern.y} r="58" fill="url(#j-lantern)" opacity={glow} />
+          ) : null}
+          <line
+            x1={near.hand.x}
+            y1={near.hand.y}
+            x2={lantern.x}
+            y2={lantern.y}
+            stroke={ink}
+            strokeWidth="1.4"
+          />
+          <g transform={`rotate(${-swingA} ${lantern.x} ${lantern.y})`}>
+            <polygon
+              points={`${lantern.x - 6.5},${lantern.y + 2.5} ${lantern.x + 6.5},${lantern.y + 2.5} ${lantern.x},${lantern.y - 2.5}`}
+              fill={ink}
+            />
+            <rect
+              x={lantern.x - 4.5}
+              y={lantern.y + 2.5}
+              width="9"
+              height="12"
+              rx="1.2"
+              fill={glow > 0.01 ? warm : ink}
+              stroke={ink}
+              strokeWidth="1.2"
+            />
+          </g>
+        </g>
+      ) : null}
+      <polyline
+        points={pts(shoulder, near.elbow, near.hand)}
+        stroke={ink}
+        strokeWidth="6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      {compass > 0.01 ? (
+        <g opacity={compass} stroke={ink} fill="none">
+          <circle cx={near.hand.x + 3} cy={near.hand.y - 2} r="4.2" strokeWidth="1.8" />
+          <line
+            x1={near.hand.x + 3}
+            y1={near.hand.y - 2}
+            x2={near.hand.x + 3 + 3.4 * Math.cos(Math.sin(T * 3) * 0.6 - 1.2)}
+            y2={near.hand.y - 2 + 3.4 * Math.sin(Math.sin(T * 3) * 0.6 - 1.2)}
+            strokeWidth="1.4"
+            strokeLinecap="round"
+          />
+        </g>
+      ) : null}
     </g>
   )
+}
+
+/* Dust kicked up at each footfall. A puff stays where his foot struck the ground while the
+   camera keeps moving, so it is placed in world space from the walker's pose at strike time. */
+function Footsteps({ T, cam, cue, c }: { T: number; cam: number; cue: Cues; c: Ink }) {
+  const dry = 1 - stormWeight(T, cue) // no dust on wet ground
+  if (dry <= 0.01) return null
+  const LIFE = 0.75
+  const dust = c(MID)
+  const puffs: React.ReactNode[] = []
+  for (const off of [0, Math.PI]) {
+    // a foot plants when its thigh peaks forward: phase = pi/2 + 2pi*k
+    const k0 = Math.floor((T * STEP + off - Math.PI / 2) / (2 * Math.PI))
+    for (let k = k0; k > k0 - 2; k--) {
+      const Ts = (Math.PI / 2 + 2 * Math.PI * k - off) / STEP
+      const age = T - Ts
+      if (Ts < 0 || age < 0 || age > LIFE) continue
+      const st = walkerStride(Ts, cue)
+      if (st < 0.5) continue
+      const s = walkerScale(Ts)
+      const wx = cameraX(Ts, CUES) + walkerScreenX(Ts, cue) + (2 + 15 * st) * s
+      const x = wx - cam,
+        y = walkY(wx)
+      const u = Easing.easeOutCubic(age / LIFE)
+      const o = (1 - u) * 0.55 * st * dry
+      for (let i = 0; i < 3; i++)
+        puffs.push(
+          <circle
+            key={`${off}-${k}-${i}`}
+            cx={x - (5 + i * 7) * u * s * 1.6}
+            cy={y - (2 + i * 2.5) * u * s * 1.6}
+            r={(2 + i * 1.1 + 5 * u) * s}
+            fill={dust}
+            opacity={o * (1 - i * 0.22)}
+          />,
+        )
+    }
+  }
+  return <g>{puffs}</g>
 }
 
 /* ---------- typography ----------
@@ -912,6 +1165,11 @@ function Beat({ T, b, layout, c }: { T: number; b: BeatItem; layout: Layout; c: 
       {b.eyebrow ? (
         <div className="j-eyebrow" style={{ color: c(SUB), marginBottom: flow ? 14 : 22 }}>
           {b.eyebrow}
+          {b.here ? (
+            <mark className="j-here" style={{ color: c(SUB) }}>
+              {hereLabel}
+            </mark>
+          ) : null}
         </div>
       ) : null}
       <div
@@ -942,10 +1200,10 @@ function Beat({ T, b, layout, c }: { T: number; b: BeatItem; layout: Layout; c: 
           {b.body}
         </div>
       ) : null}
-      {b.here ? (
-        <mark className="j-here" style={{ color: c(SUB) }}>
-          You are here
-        </mark>
+      {b.ai ? (
+        <p className="j-ai" style={{ color: c(SUB) }}>
+          <b style={{ color: c(INK) }}>AI</b> {b.ai.join(' · ')}
+        </p>
       ) : null}
     </div>
   )
@@ -1143,6 +1401,11 @@ function World({
           <feComposite in="gm" in2="d" operator="in" result="grain" />
           <feBlend in="d" in2="grain" mode="multiply" />
         </filter>
+        <radialGradient id="j-lantern">
+          <stop offset="0" stopColor={c(WARM)} stopOpacity="0.9" />
+          <stop offset="0.35" stopColor={c(WARM)} stopOpacity="0.4" />
+          <stop offset="1" stopColor={c(WARM)} stopOpacity="0" />
+        </radialGradient>
         <linearGradient id="j-mist" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={c('#FFFFFF')} stopOpacity="0" />
           <stop offset="1" stopColor={c('#FFFFFF')} stopOpacity="0.95" />
@@ -1222,6 +1485,7 @@ function World({
       <Ground cam={cam} c={c} />
       <Bridge cam={cam} T={T} cue={CUES.Storm} c={c} />
       <Network cam={cam} T={T} cue={CUES.FirstJob} c={c} />
+      <Footsteps T={T} cam={cam} cue={CUES} c={c} />
       <Walker T={T} cam={cam} cue={CUES} c={c} />
 
       <Storm T={T} cue={CUES.Storm} end={CUES.Engineer} c={c} />
@@ -1383,6 +1647,7 @@ export function JourneyScene() {
           return (
             <li key={id}>
               <strong>{s.date}</strong> — {s.role}, {s.company}. {s.summary}
+              {s.ai && ` AI: ${s.ai.join(', ')}.`}
             </li>
           )
         }),

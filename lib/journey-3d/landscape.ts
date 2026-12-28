@@ -4,22 +4,30 @@ import {
   BufferAttribute,
   type BufferGeometry,
   Color,
+  Frustum,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
-  Mesh,
   MeshLambertMaterial,
-  PlaneGeometry,
+  type PerspectiveCamera,
   Quaternion,
   Vector3,
+  type WebGLRenderer,
 } from 'three'
 import type { Palette } from './palette'
 import { sightLines } from './camera'
-import { broadleaf, canopyTree, fern, type foliage, grass, palm, shrub } from './foliage'
+import { SIDES, createFaraway } from './faraway'
+import { broadleaf, canopyTree, fern, grass, palm, shrub, type Green } from './foliage'
+import { createGround } from './ground'
 import { mossy } from './shader'
+import { createStand, type Planted, type View } from './stands'
+import { taken } from './stops'
 import {
-  PATH_GLSL,
+  CASTLE,
+  FIRST_END,
+  GATE,
+  HILL,
   ROAD_END,
   X_START,
   clamp01,
@@ -33,93 +41,6 @@ import {
   smooth,
   xAt,
 } from './path'
-
-function buildGround(detail: number) {
-  const x0 = X_START,
-    x1 = xAt(ROAD_END) + 78,
-    depth = 180
-  const g = new PlaneGeometry(
-    x1 - x0,
-    depth,
-    Math.round((x1 - x0) * detail),
-    Math.round(depth * detail * 0.7),
-  )
-  g.rotateX(-Math.PI / 2)
-  g.translate((x0 + x1) / 2, 0, 0)
-  const p = g.attributes.position as BufferAttribute
-  for (let i = 0; i < p.count; i++) {
-    // pack rows toward the road, where the camera is close enough to see facets
-    const u = p.getZ(i) / (depth / 2)
-    const z = Math.sign(u) * Math.pow(Math.abs(u), 1.7) * (depth / 2)
-    p.setZ(i, z)
-    p.setY(i, groundY(p.getX(i), z))
-  }
-  g.computeVertexNormals()
-
-  const trail = { value: new Color() },
-    crag = { value: new Color() },
-    moss = { value: new Color() }
-  const material = new MeshLambertMaterial()
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTrail = trail
-    shader.uniforms.uCrag = crag
-    shader.uniforms.uMoss = moss
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vLand;\nvarying float vFlat;')
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvLand = position.xz;\nvFlat = normal.y;',
-      )
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        varying vec2 vLand;
-        varying float vFlat;
-        uniform vec3 uTrail;
-        uniform vec3 uCrag;
-        uniform vec3 uMoss;
-        ${PATH_GLSL}
-        float hash(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
-        float grain(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-            mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-        }`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float rough = grain(vLand * 2.2) * 0.5 + grain(vLand * 9.0) * 0.25;
-        float off = abs(vLand.y - roadZ(vLand.x)) + (rough - 0.37) * 0.7;
-        float patches = grain(vLand * 0.4) * 0.65 + grain(vLand * 1.9) * 0.35;
-        diffuseColor.rgb = mix(diffuseColor.rgb, uMoss, smoothstep(0.32, 0.7, patches));
-        diffuseColor.rgb = mix(uTrail * (0.86 + 0.3 * grain(vLand * 5.0)), diffuseColor.rgb,
-          smoothstep(0.5, 1.15, off));
-        // steep ground sheds its cover and shows rock
-        float bare = 1.0 - smoothstep(0.62, 0.86, vFlat + (grain(vLand * 0.9) - 0.5) * 0.16);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uMoss, uCrag * (0.7 + 0.5 * grain(vLand * 3.0)), 0.35 + 0.65 * grain(vLand * 0.7)), bare);
-        diffuseColor.rgb *= 0.95 + 0.1 * grain(vLand * 1.1);
-        // close to, the green is blades and the rest is what has fallen on it. Both go as soon as
-        // they are finer than the screen can show, or they would shimmer
-        float fine = max(length(dFdx(vLand)), length(dFdy(vLand)));
-        float close = 1.0 - smoothstep(0.012, 0.05, fine);
-        float green = smoothstep(0.6, 1.3, off) * (1.0 - bare);
-        float blades = grain(vec2(vLand.x * 34.0 + vLand.y * 9.0, vLand.y * 11.0)) * 0.6
-          + grain(vec2(vLand.x * 13.0, vLand.y * 41.0 - vLand.x * 12.0)) * 0.4;
-        diffuseColor.rgb *= 1.0 + close * mix(0.16, 0.62, green) * (blades - 0.5);
-        float fallen = smoothstep(0.76, 0.84, grain(vLand * vec2(9.0, 14.0) + 7.0))
-          * smoothstep(0.42, 0.62, grain(vLand * 0.8 + 3.0));
-        diffuseColor.rgb = mix(diffuseColor.rgb,
-          vec3(0.26, 0.15, 0.055) * (0.6 + 0.9 * grain(vLand * 5.0)) * max(diffuseColor.g * 5.0, 0.4),
-          fallen * (1.0 - smoothstep(0.03, 0.1, fine)) * mix(0.7, 0.35, green));`,
-      )
-  }
-  const mesh = new Mesh(g, material)
-  mesh.receiveShadow = true
-  return { mesh, trail, crag, moss }
-}
 
 /* How the jungle changes along the way: share of candidates kept, for the big trees, the palms
    and the undergrowth, and how far back the big trees stand. Read between rows by distance. */
@@ -162,6 +83,8 @@ type Kind = {
   drifts?: boolean // grows in patches, thinning out at their edges, not evenly all over
   size: [number, number]
   crown: [number, number] // height and radius of the part that could block a view
+  whole: [number, number] // and of all of it
+  last: number // metres off at which it is no longer drawn; the trees go on as flat pictures
   shadow: boolean
 }
 const many = (n: number, make: (seed: number) => BufferGeometry) =>
@@ -169,7 +92,7 @@ const many = (n: number, make: (seed: number) => BufferGeometry) =>
 
 const KINDS: Kind[] = [
   {
-    grow: [11, 13.5, 16].map((h) => (seed, heavy) => canopyTree(seed, h, heavy ? 24 : 18)),
+    grow: [11, 13.5, 16].map((h) => (seed, heavy) => canopyTree(seed, h, heavy ? 17 : 12)),
     count: 900,
     layer: 'canopy',
     verge: 0,
@@ -177,6 +100,8 @@ const KINDS: Kind[] = [
     hug: 1.3,
     size: [0.75, 1.15],
     crown: [13, 5.4],
+    whole: [19, 6.6],
+    last: 999,
     shadow: true,
   },
   {
@@ -188,6 +113,8 @@ const KINDS: Kind[] = [
     hug: 1.6,
     size: [0.8, 1.2],
     crown: [7, 3],
+    whole: [11, 5],
+    last: 999,
     shadow: true,
   },
   {
@@ -199,6 +126,8 @@ const KINDS: Kind[] = [
     hug: 1.8,
     size: [0.6, 1.25],
     crown: [1, 1.5],
+    whole: [2.2, 2.2],
+    last: 62,
     shadow: true,
   },
   {
@@ -210,6 +139,8 @@ const KINDS: Kind[] = [
     hug: 1.5,
     size: [0.7, 1.7],
     crown: [1.1, 1.1],
+    whole: [1.6, 1.4],
+    last: 78,
     shadow: true,
   },
   {
@@ -221,6 +152,8 @@ const KINDS: Kind[] = [
     hug: 2,
     size: [0.7, 1.6],
     crown: [0.4, 0.8],
+    whole: [0.9, 1.1],
+    last: 40,
     shadow: false,
   },
   {
@@ -233,12 +166,14 @@ const KINDS: Kind[] = [
     drifts: true,
     size: [0.45, 1.35],
     crown: [0.4, 0.4],
+    whole: [0.8, 0.8],
+    last: 30,
     shadow: false,
   },
 ]
 
 /* Weathered stone: round once, split and worn since. */
-function boulder() {
+export function boulder() {
   const g = new IcosahedronGeometry(1, 2)
   const p = g.attributes.position
   const v = new Vector3()
@@ -288,15 +223,25 @@ const meadow = (x: number, z: number) =>
       0.5 * Math.sin(x * 1.1 + z * 0.8),
   )
 
-const STRETCH = 48 // metres of jungle per batch, so what is out of frame is never drawn
+/* Whether something `radius` across would stand in the palace, or in front of its gate. */
+function within(x: number, z: number, radius: number) {
+  const beside = Math.abs(z - CASTLE.z) - radius,
+    on = x - CASTLE.x
+  if (on < -GATE - 16 - radius || on > 28 + radius) return false
+  if (on < -GATE - 3) return beside < (radius > 2.5 ? 26 : 9) // the way up to it
+  return beside < (on > -20 && on < 16 ? 45 : 35)
+}
 
-export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolean) {
+const STRETCH = 48 // metres of rocks per batch, so what is out of frame is never drawn
+const EYE_BACK = 40 // about how far off a tree is when its picture gives way to the tree itself
+
+export async function createLandscape(
+  renderer: WebGLRenderer,
+  green: Green,
+  heavy: boolean,
+  breathe: () => Promise<unknown>,
+) {
   const group = new Group()
-  const ground = buildGround(heavy ? 1.15 : 0.75)
-  group.add(ground.mesh)
-
-  const rockMaterial = new MeshLambertMaterial()
-  mossy(rockMaterial, ground.moss)
 
   const lines = heavy ? sightLines(0) : [...sightLines(0), ...sightLines(1)]
   const near = new Vector3(),
@@ -318,22 +263,30 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       return across < thin && height > 3 && from.y + ray.y * flat < at.y + height
     })
 
+  /* Planted in two goes. The first is the jungle as it was laid out, to where the road used to end;
+     the second carries it on with seeds of its own, as thickly. In one go over the whole length,
+     every tree would stand somewhere new each time the road was made longer. */
   const x0 = X_START + 4,
-    x1 = xAt(ROAD_END) + 74
-  const up = new Vector3(0, 1, 0),
-    q = new Quaternion(),
+    x1 = xAt(FIRST_END) + 74,
+    x2 = xAt(ROAD_END) + 74
+  const PLOTS = [
+    { from: x0, to: x1, share: 1, seed: 0 },
+    { from: x1, to: x2, share: (x2 - x1) / (x1 - x0), seed: 200000 },
+  ]
+  /* And the palace's hill, which is all trees: round about it, close under the walls and beyond. */
+  const HILLSIDE = heavy ? 520 : 260
+  const q = new Quaternion(),
     at = new Vector3(),
     hue = new Color()
-  const stands: InstancedMesh[] = []
-  KINDS.forEach((kind, k) => {
-    const geometries = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3, heavy))
-    const batches = new Map<string, { variant: number; list: Matrix4[]; hues: Color[] }>()
-    const count = Math.round(kind.count * (heavy ? 1 : 0.36))
-    for (let n = 0; n < count; n++) {
-      const i = n + k * 9000
-      const x = mix(x0, x1, rnd(i * 1.31 + 5))
+  const canopies: Planted[] = [] // whatever is big enough to shade the ground
+  const sown: { kind: Kind; grown: BufferGeometry[]; lists: Planted[][] }[] = []
+  for (const [k, kind] of KINDS.entries()) {
+    const grown = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3, heavy))
+    const lists: Planted[][] = grown.map(() => [])
+    const tree = kind.layer !== 'floor'
+    const sow = (n: number, i: number, x: number, set?: number) => {
       const wilds = wildsAt(sAt(x))
-      if (rnd(i * 6.7 + 3) > wilds[kind.layer]) continue
+      if (set === undefined && rnd(i * 6.7 + 3) > wilds[kind.layer]) return
       const side = rnd(i * 3.7 + 2) > 0.5 ? 1 : -1
       const canopy = kind.layer === 'canopy'
       // set back on the far side at first, so mist can gather behind the opening words
@@ -341,52 +294,101 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
         ? Math.max(wilds.clear, side < 0 ? mix(7.5, 4, smooth(paced(8), paced(30), x)) : 0)
         : kind.verge
       const z =
+        set ??
         pathZ(x) +
-        side *
-          (verge * mix(1, 1.3, rnd(i + 0.5)) + Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
+          side *
+            (verge * mix(1, 1.3, rnd(i + 0.5)) +
+              Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
       const lush = kind.drifts ? meadow(x, z) : 1
-      if (rnd(i * 9.1 + 7) > lush) continue
-      if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) continue
+      if (rnd(i * 9.1 + 7) > lush) return
+      if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) return
       // the higher the road climbs, the lower everything grows
       const thin = canopy ? mix(1, 0.62, smooth(paced(95), paced(185), x)) : 1
       const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin * mix(0.6, 1, lush)
       at.set(x, groundY(x, z), z)
-      if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) continue
-      q.setFromAxisAngle(up, rnd(i * 4.4) * Math.PI * 2)
-      const variant = n % geometries.length
-      const key = `${variant}:${Math.floor(x / STRETCH)}`
-      const batch = batches.get(key) ?? { variant, list: [], hues: [] }
-      batches.set(key, batch)
-      batch.list.push(new Matrix4().compose(at, q, new Vector3(size, size, size)))
+      if (taken(x, z, Math.min(1.6, kind.crown[1] * size * 0.6))) return
+      if (within(x, z, kind.whole[1] * size * 0.8)) return
+      if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) return
+      // a tree shows the lens one of the sides it was pictured from, as the lens comes up
+      const bearing = Math.atan2(pathZ(x - EYE_BACK) - z, EYE_BACK)
+      const yaw = tree
+        ? bearing + (Math.floor(rnd(i * 4.4) * SIDES) * Math.PI * 2) / SIDES
+        : rnd(i * 4.4) * Math.PI * 2
       const b = mix(0.78, 1.16, rnd(i * 8.7))
-      batch.hues.push(hue.setRGB(b * mix(0.88, 1.14, rnd(i * 2.9)), b, b * 0.94).clone())
+      const one = {
+        at: at.clone(),
+        yaw,
+        size,
+        hue: hue.setRGB(b * mix(0.88, 1.14, rnd(i * 2.9)), b, b * 0.94).clone(),
+      }
+      lists[n % grown.length].push(one)
+      if (tree) canopies.push(one)
     }
-    batches.forEach(({ variant, list, hues }) => {
-      // the camera looks up the road: nearest first, so what they hide is never worked out
-      const nearest = list
-        .map((_, i) => i)
-        .sort((a, b) => list[a].elements[12] - list[b].elements[12])
-      const plants = new InstancedMesh(geometries[variant], green.material, list.length)
-      plants.customDepthMaterial = green.shadow
-      nearest.forEach((from, i) => {
-        plants.setMatrixAt(i, list[from])
-        plants.setColorAt(i, hues[from])
+    for (const { from, to, share, seed } of PLOTS) {
+      const count = Math.round(kind.count * (heavy ? 1 : 0.36) * share)
+      for (let n = 0; n < count; n++) {
+        const i = n + k * 9000 + seed
+        sow(n, i, mix(from, to, rnd(i * 1.31 + 5)))
+      }
+    }
+    if (tree)
+      for (let n = 0; n < HILLSIDE * (kind.layer === 'canopy' ? 0.8 : 0.2); n++) {
+        const i = n + k * 9000 + 400000
+        const a = rnd(i * 1.7) * Math.PI * 2,
+          r = mix(38, 90, Math.pow(rnd(i * 2.9), 0.8))
+        const x = CASTLE.x - Math.cos(a) * r * 0.9
+        if (x > HILL[1]) sow(n, i, x, CASTLE.z + Math.sin(a) * r)
+      }
+    sown.push({ kind, grown, lists })
+    await breathe()
+  }
+
+  const trees = sown.filter(({ kind }) => kind.layer !== 'floor').flatMap(({ grown }) => grown)
+  const away = createFaraway(renderer, trees, { green, most: 1400, heavy })
+  group.add(away.group)
+  await breathe()
+  const stands = sown.flatMap(({ kind, grown, lists }) =>
+    grown.map((plant, v) => {
+      const which = trees.indexOf(plant)
+      const stand = createStand({
+        plant,
+        green,
+        list: lists[v],
+        crown: kind.whole,
+        last: kind.last,
+        shadow: kind.shadow,
+        flat:
+          which < 0
+            ? undefined
+            : {
+                away,
+                picture: ({ at, yaw }) => {
+                  const turns =
+                    ((yaw - Math.atan2(pathZ(at.x - EYE_BACK) - at.z, EYE_BACK)) * SIDES) /
+                    (Math.PI * 2)
+                  return which * SIDES + (Math.round(turns) % SIDES)
+                },
+              },
       })
-      plants.computeBoundingSphere()
-      plants.boundingSphere!.radius += 2 // room to blow about in
-      plants.castShadow = kind.shadow
-      plants.receiveShadow = true
-      group.add(plants)
-      stands.push(plants)
-    })
-  })
+      group.add(stand.group)
+      return stand
+    }),
+  )
+  await breathe()
+
+  const ground = createGround(heavy, canopies)
+  group.add(ground.mesh)
+  await breathe()
+  const rockMaterial = new MeshLambertMaterial()
+  mossy(rockMaterial, ground.moss)
 
   const rockCount = heavy ? 310 : 140
-  const rocks = new InstancedMesh(boulder(), rockMaterial, rockCount)
-  rocks.count = 0
-  rocks.frustumCulled = false
-  for (let i = 0; i < rockCount; i++) {
-    const x = mix(-10, xAt(ROAD_END) + 24, rnd(i * 7.7 + 0.3))
+  const last = xAt(FIRST_END) + 24,
+    more = Math.round((rockCount * (xAt(ROAD_END) - xAt(FIRST_END))) / (last + 10))
+  const heaps = new Map<number, Matrix4[]>()
+  for (let i = 0; i < rockCount + more; i++) {
+    const along = rnd(i * 7.7 + 0.3)
+    const x = i < rockCount ? mix(-10, last, along) : mix(last, xAt(ROAD_END) + 24, along)
     const side = rnd(i * 6.1 + 4) > 0.5 ? 1 : -1
     // boulders on the high ground, pebbles in the woods, and none of them in the way
     const r = mix(
@@ -395,10 +397,12 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       Math.pow(rnd(i * 8.3), 3),
     )
     const z = pathZ(x) + side * (0.85 + r * 2.2 + Math.pow(rnd(i * 2.9 + 8), 2) * 11)
-    if (fromRavine(x, z) < 8) continue
+    if (fromRavine(x, z) < 8 || taken(x, z, r + 0.9)) continue
     q.setFromAxisAngle(new Vector3(rnd(i), 1, rnd(i + 3)).normalize(), rnd(i * 3.3) * 6)
-    rocks.setMatrixAt(
-      rocks.count++,
+    const key = Math.floor(x / STRETCH)
+    const heap = heaps.get(key) ?? []
+    heaps.set(key, heap)
+    heap.push(
       new Matrix4().compose(
         new Vector3(x, groundY(x, z) + r * 0.15, z),
         q,
@@ -406,25 +410,90 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       ),
     )
   }
-  rocks.castShadow = rocks.receiveShadow = true
-  group.add(rocks)
+  const heapsOf: InstancedMesh[] = []
+  const rock = boulder()
+  heaps.forEach((list) => {
+    const rocks = new InstancedMesh(rock, rockMaterial, list.length)
+    list.forEach((where, i) => rocks.setMatrixAt(i, where))
+    rocks.computeBoundingSphere()
+    rocks.castShadow = rocks.receiveShadow = true
+    group.add(rocks)
+    heapsOf.push(rocks)
+  })
 
+  /* Gone through again only once the lens has moved enough to matter. */
+  const seen = { eye: new Vector3(1e9, 0, 0), ahead: new Vector3(), fov: 0, far: 0 }
+  const lit = new Vector3(1e9, 0, 0)
+  const thinned = { now: 1, goal: 1 }
+  const ahead = new Vector3(),
+    frustum = new Frustum(),
+    whole = new Matrix4()
   return {
     group,
-    /* Leave out whatever the mist hides altogether. */
-    update(eye: Vector3, far: number) {
-      stands.forEach((one) => {
+    /* Find what is in the picture, and what casts a shadow within `span` metres of `sun`. */
+    update(
+      camera: PerspectiveCamera,
+      { near, far }: { near: number; far: number },
+      sun: Vector3,
+      span: number,
+      rain: number,
+    ) {
+      const eye = camera.position
+      ground.update(rain)
+      heapsOf.forEach((one) => {
         const { center, radius } = one.boundingSphere!
         one.visible = center.distanceTo(eye) - radius < far
       })
+      if (lit.distanceTo(sun) > 1) {
+        lit.copy(sun)
+        stands.forEach((one) => one.cast(sun, span + 1))
+      }
+      if (thinned.now !== thinned.goal) {
+        // those now within reach have to be found before they can fade in
+        if (thinned.now < thinned.goal) seen.eye.x = 1e9
+        const short = thinned.goal - thinned.now
+        thinned.now =
+          Math.abs(short) < 0.004 ? thinned.goal : thinned.now + Math.sign(short) * 0.004
+        stands.forEach((one) => one.thin(thinned.now))
+      }
+      camera.getWorldDirection(ahead)
+      if (
+        seen.eye.distanceTo(eye) < 0.35 &&
+        seen.ahead.distanceTo(ahead) < 0.012 &&
+        Math.abs(seen.fov - camera.fov) < 0.3 &&
+        Math.abs(seen.far - far) < 0.5
+      )
+        return
+      seen.eye.copy(eye)
+      seen.ahead.copy(ahead)
+      seen.fov = camera.fov
+      seen.far = far
+      camera.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(
+        whole.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      )
+      const view: View = { eye, frustum, near, far }
+      away.clear()
+      stands.forEach((one) => one.look(view))
+      away.show()
+    },
+    /* Draw small plants only to this share of the usual distance, moving there a little at a time. */
+    thin(share: number) {
+      thinned.goal = share
+    },
+    /* The screen has changed shape. */
+    again() {
+      seen.eye.x = 1e9
     },
     paint(p: Palette) {
-      ground.mesh.material.color.set(p.ground)
-      ground.trail.value.set(p.trail)
-      ground.crag.value.set(p.rock)
-      ground.moss.value.set(p.moss)
-      green.material.color.set(p.leaf)
+      ground.paint(p)
+      green.tint.value.set(p.leaf)
+      green.pale.value = p.pale
       rockMaterial.color.set(p.rock)
+    },
+    dispose() {
+      away.dispose()
+      ground.dispose()
     },
   }
 }
