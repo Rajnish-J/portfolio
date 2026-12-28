@@ -25,7 +25,7 @@ import { robotBody, robotMaterials } from './robot'
 import { STOPS } from './stops'
 import { softDisc } from './water'
 
-const RING = 1.12,
+const RING = 1.5,
   SIZE = 1.55,
   TURN = 1.7, // seconds each of them has the light
   THROW = 0.42 // the share of that it spends in the air
