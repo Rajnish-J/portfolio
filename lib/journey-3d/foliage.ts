@@ -1,5 +1,5 @@
 /* The plants, modelled in metres and grown from a seed so no two variants match: a few curved or
-   crossed surfaces each, cut to shape by the drawings in leaves.ts. Every vertex carries its own
+   crossed surfaces each, cut to shape by the photographs that leaves.ts lays out. Every vertex carries its own
    colour, and a `flex`: how freely it moves (0 where the plant is rooted, 1 at a leaf's tip), and
    a beat of its own to flutter to. */
 
@@ -10,23 +10,26 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   IcosahedronGeometry,
-  MeshDepthMaterial,
-  MeshLambertMaterial,
   OneFactor,
-  ShaderChunk,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
   Vector3,
   ZeroFactor,
-  type DataTexture,
-  type WebGLProgramParametersWithUniforms,
 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { BRIGHT, CELLS, on, type Leaf } from './leaves'
+import { AIR_GLSL, air } from './air'
+import { BRIGHT, on, type Leaf } from './leaves'
 import { mix, rnd } from './path'
+import { EVEN, surfaces } from './surfaces'
 import { WIND_GLSL, wind } from './wind'
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const tint = new Color()
 const PLAIN = [on('plain', 0.3, 0.3), on('plain', 0.7, 0.3), on('plain', 0.5, 0.7)]
+/* Bark has a picture to itself, which repeats. A point more than twice as far across as the leaves
+   go is on that one instead. */
+const bark = (u: number, v: number): [number, number] => [u + 2, v]
 
 export class Plant {
   pos: number[] = []
@@ -63,27 +66,24 @@ export class Plant {
     })
   }
 
-  /* A tapering stem through a list of points. */
+  /* A tapering stem through a list of points, wrapped in bark: see `bark`. */
   stem(points: Vector3[], radii: number[], sides: number, colour: string, sway = 0) {
+    // a whole number of times round, so that it meets itself
+    const times = Math.max(1, Math.round((radii[radii.length >> 1] * 6.28) / 1.1))
+    let up = rnd(points[0].x + points[0].z) // no two stems start at the same place in it
     const ring = (k: number, i: number) => {
       const a = (i / sides) * Math.PI * 2
       const out = V(Math.cos(a), 0, Math.sin(a))
       return { at: out.clone().multiplyScalar(radii[k]).add(points[k]), out }
     }
-    for (let k = 0; k < points.length - 1; k++)
+    for (let k = 0; k < points.length - 1; k++) {
+      const next = up + points[k].distanceTo(points[k + 1]) / 1.1
       for (let i = 0; i < sides; i++) {
         const [a, b, c, d] = [ring(k, i), ring(k, i + 1), ring(k + 1, i), ring(k + 1, i + 1)]
         const w0 = (sway * k) / points.length,
           w1 = (sway * (k + 1)) / points.length
-        // the drawing goes twice round, and is turned over at every joint so that it meets itself
-        const u = (n: number) => 1 - Math.abs((((n * 4) / sides) % 2) - 1),
-          v = (n: number) => n % 2
-        const map = [
-          on('bark', u(i), v(k)),
-          on('bark', u(i), v(k + 1)),
-          on('bark', u(i + 1), v(k)),
-          on('bark', u(i + 1), v(k + 1)),
-        ]
+        const u = (n: number) => (n / sides) * times
+        const map = [bark(u(i), up), bark(u(i), next), bark(u(i + 1), up), bark(u(i + 1), next)]
         const s = [1, 1, 1]
         this.tri(
           [a.at, c.at, b.at],
@@ -104,6 +104,8 @@ export class Plant {
           [b.out, c.out, d.out],
         )
       }
+      up = next
+    }
   }
 
   /* One flat spray of leaves, `size` across, facing `n`. */
@@ -362,8 +364,8 @@ export function canopyTree(seed: number, height: number, sprays: number) {
   const p = new Plant()
   const lean = V((rnd(seed) - 0.5) * 2.2, 0, (rnd(seed + 5) - 0.5) * 2.2)
   const up = (t: number) => V(lean.x * t * t, height * t - 0.4 * (1 - t), lean.z * t * t)
-  const bark = ['#7d6a4d', '#6b5a43', '#87765a'][seed % 3]
-  p.stem([0, 0.12, 0.35, 0.65, 0.95].map(up), [0.5, 0.36, 0.3, 0.25, 0.16], 8, bark)
+  const tone = ['#7d6a4d', '#6b5a43', '#87765a'][seed % 3]
+  p.stem([0, 0.12, 0.35, 0.65, 0.95].map(up), [0.5, 0.36, 0.3, 0.25, 0.16], 8, tone)
   for (let i = 0; i < 6; i++) {
     const a = around(i, 6, seed)
     const r = mix(0.9, 1.6, rnd(seed + i))
@@ -371,8 +373,13 @@ export function canopyTree(seed: number, height: number, sprays: number) {
     const side = V(-Math.sin(a) * 0.11, 0, Math.cos(a) * 0.11)
     const top = up(mix(0.12, 0.2, rnd(i + seed))).add(V(Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24))
     const base = V(Math.cos(a) * 0.2, -0.35, Math.sin(a) * 0.2)
-    p.tri([foot, top, base.clone().add(side)], bark, [0.8, 1, 0.6], [0, 0, 0])
-    p.tri([foot, base.clone().sub(side), top], bark, [0.8, 0.6, 1], [0, 0, 0])
+    const grain = [bark(r, 0), bark(0.3, top.y + 0.35), bark(0.2, 0)]
+    p.tri([foot, top, base.clone().add(side)], tone, [0.8, 1, 0.6], [0, 0, 0], 0, grain)
+    p.tri([foot, base.clone().sub(side), top], tone, [0.8, 0.6, 1], [0, 0, 0], 0, [
+      grain[0],
+      grain[2],
+      grain[1],
+    ])
   }
   const crown = 8
   for (let i = 0; i < crown; i++) {
@@ -384,7 +391,7 @@ export function canopyTree(seed: number, height: number, sprays: number) {
     )
     const r = mix(1.6, 2.5, rnd(seed + i * 7))
     p.clump(c, r, 0.7, GREENS[(i + seed) % GREENS.length], seed * 31 + i * 7, 0.5, sprays)
-    if (!inner) p.stem([up(0.8), c], [0.12, 0.05], 4, bark)
+    if (!inner) p.stem([up(0.8), c], [0.14, 0.06], 5, tone)
     if (!inner && i % 2)
       p.vine(c.clone().add(V(0, -r * 0.35, 0)), mix(2, 5, rnd(i + seed * 2)), seed + i)
   }
@@ -569,115 +576,233 @@ const blow = (fine: boolean) => `
   ${fine ? FLUTTER : ''}
   transformed += (blow * turned) / dot(turned[0], turned[0]);`
 
-const blown = (shader: WebGLProgramParametersWithUniforms, time: { value: number }) => {
-  shader.uniforms.uTime = time
-  shader.uniforms.uWind = wind
-  shader.vertexShader = shader.vertexShader.replace(
-    '#include <common>',
-    `#include <common>\nattribute vec3 flex;\n${WIND_GLSL}`,
-  )
-}
+/* Light on leaves, for a normal and a sun both given in the same directions: it wraps round a mass
+   of them, and comes through the ones between here and the sun. */
+export const LEAFLIGHT = `
+  float wrapped(float facing) { return clamp(facing * 0.74 + 0.26, 0.0, 1.0); }
+  vec3 through(float ahead) { return vec3(0.6, 0.62, 0.16) * pow(clamp(ahead, 0.0, 1.0), 2.5); }`
 
-/* The material everything green shares, and the one that casts its shadow. */
-export function foliage(time: { value: number }, map: DataTexture) {
-  const material = new MeshLambertMaterial({
-    vertexColors: true,
+/* The scene's lights, as three hands them over. Its own words for this cannot be used at a corner,
+   only at a point. */
+export const LIGHTS = `
+  uniform vec3 ambientLightColor;
+  #if NUM_DIR_LIGHTS > 0
+    struct DirectionalLight { vec3 direction; vec3 color; };
+    uniform DirectionalLight directionalLights[NUM_DIR_LIGHTS];
+  #endif
+  #if NUM_HEMI_LIGHTS > 0
+    struct HemisphereLight { vec3 direction; vec3 skyColor; vec3 groundColor; };
+    uniform HemisphereLight hemisphereLights[NUM_HEMI_LIGHTS];
+  #endif
+  #if NUM_POINT_LIGHTS > 0
+    struct PointLight { vec3 position; vec3 color; float distance; float decay; };
+    uniform PointLight pointLights[NUM_POINT_LIGHTS];
+  #endif`
+
+/* Small and far away, a photograph of leaves averages out to nothing: give it back its cover. Then
+   its edge, as sharp as the screen allows; and last what shows of it, scattered. */
+export const COVER = `
+  float cover(float a, vec2 uv, float wide, float shown) {
+    vec2 across = dFdx(uv) * wide, down = dFdy(uv) * wide;
+    a *= 1.0 + 0.14 * log2(max(1.0, max(dot(across, across), dot(down, down))));
+    a = smoothstep(0.34, 0.34 + max(fwidth(a), 0.02), a);
+    if (shown < 0.999) {
+      float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+      a = shown < 0.02 ? 0.0 : clamp(a * shown + (speck - 0.5) * 0.24, 0.0, 1.0);
+    }
+    return a;
+  }`
+
+/* Coverage is read from the alpha that is written, but the page must not show through it. */
+export const COVERED = {
+  side: DoubleSide,
+  alphaToCoverage: true,
+  blending: CustomBlending,
+  blendSrc: OneFactor,
+  blendDst: ZeroFactor,
+  blendSrcAlpha: OneFactor,
+  blendDstAlpha: OneFactor,
+} as const
+
+/* There are a great many leaves, one behind another, so nearly everything about one is worked out
+   at its corners: the light on it, the mist before it, the wind in it. What is left for each point
+   is its photograph, and whether the sun reaches it. */
+const VERTEX = `
+  #include <common>
+  ${LIGHTS}
+  attribute vec3 flex;
+  uniform float fogNear;
+  uniform float fogFar;
+  uniform vec3 fogColor;
+  uniform vec3 uTint;
+  uniform float uLast;
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+    uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
+  #endif
+  varying vec2 vLeaf;
+  varying vec3 vSunlit;
+  varying vec3 vSkylit;
+  varying vec4 vAir;
+  varying vec4 vShade;
+  ${WIND_GLSL}
+  ${AIR_GLSL}
+  ${LEAFLIGHT}
+  void main() {
+    #include <begin_vertex>
+    ${blow(true)}
+    vec4 world = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+    vec4 mvPosition = viewMatrix * world;
+    gl_Position = projectionMatrix * mvPosition;
+    vLeaf = uv;
+
+    vec3 way = world.xyz - cameraPosition;
+    float away = length(way);
+    way /= away;
+    float mist = smoothstep(fogNear, fogFar, away);
+    vAir = vec4(airAt(fogColor, way), mist);
+    /* Plants come up out of the mist as it thins around them: the castle's hill stands beyond it in
+       a haze of its own, and fully misted trees would show against that as pale cut-outs. They
+       fade, and never change size; and fade again just before they would touch the lens, and where
+       a flat picture of themselves takes over. */
+    float shown = (1.0 - smoothstep(0.72, 0.995, mist)) * smoothstep(0.35, 1.5, away);
+    float off = distance(cameraPosition, instanceMatrix[3].xyz);
+    shown *= 1.0 - smoothstep(uLast * 0.84, uLast, off);
+    if (off > uLast + 1.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+
+    vec3 facing = normalize(mat3(viewMatrix) * mat3(modelMatrix) * turned * normal);
+    vec3 looking = mat3(viewMatrix) * way;
+    bool leafy = uv.x < 1.5;
+    // leaves show their paler side as a gust goes through
+    vec3 tint = uTint * color * RECIPROCAL_PI * (1.0 + 0.3 * (gust - 0.4) * flex.x * min(uWind, 1.6));
+    #ifdef USE_INSTANCING_COLOR
+      if (leafy) tint *= instanceColor;
+    #endif
+    // no two sprays hang quite alike
+    tint *= 0.86 + 0.28 * flex.y;
+    vSkylit = ambientLightColor;
+    #if NUM_HEMI_LIGHTS > 0
+      vSkylit += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor,
+        dot(facing, hemisphereLights[0].direction) * 0.5 + 0.5);
+    #endif
+    #if NUM_POINT_LIGHTS > 0
+      vec3 lamp = pointLights[0].position - mvPosition.xyz;
+      float gap = length(lamp), out_ = gap / pointLights[0].distance;
+      vSkylit += pointLights[0].color * wrapped(dot(facing, lamp / gap))
+        * pow2(saturate(1.0 - pow4(out_))) / max(pow(gap, pointLights[0].decay), 0.01);
+    #endif
+    vSkylit *= tint;
+    vSunlit = vec3(0.0);
+    vShade = vec4(0.5, 0.5, 0.5, shown);
+    #if NUM_DIR_LIGHTS > 0
+      float lit = dot(facing, directionalLights[0].direction);
+      vSunlit = tint * directionalLights[0].color
+        * (leafy ? wrapped(lit) + through(dot(looking, directionalLights[0].direction)) : vec3(max(lit, 0.0)));
+      #if NUM_DIR_LIGHT_SHADOWS > 0
+        vShade.xyz = (directionalShadowMatrix[0] * world).xyz;
+      #endif
+    #endif
+  }`
+const FRAGMENT = `
+  #include <common>
+  uniform sampler2D uLeaves;
+  uniform sampler2D uBark;
+  #if NUM_DIR_LIGHT_SHADOWS > 0
+    uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
+  #endif
+  varying vec2 vLeaf;
+  varying vec3 vSunlit;
+  varying vec3 vSkylit;
+  varying vec4 vAir;
+  varying vec4 vShade;
+  ${COVER}
+  void main() {
+    vec4 leaf = texture2D(uLeaves, vLeaf);
+    vec2 across = dFdx(vLeaf), down = dFdy(vLeaf);
+    bool wood = vLeaf.x > 1.5;
+    float a = cover(wood ? 1.0 : leaf.a, vLeaf, wood ? 0.0 : float(textureSize(uLeaves, 0).x), vShade.w);
+    if (a < 0.1) discard;
+    vec3 skin = wood
+      ? textureGrad(uBark, vLeaf, across, down).rgb * ${(EVEN * 0.9).toFixed(2)}
+      : leaf.rgb * ${BRIGHT.toFixed(2)};
+    float sun = 1.0;
+    #if NUM_DIR_LIGHT_SHADOWS > 0
+      vec2 rim = smoothstep(0.0, 0.16, vShade.xy) * smoothstep(0.0, 0.16, 1.0 - vShade.xy);
+      float held = rim.x * rim.y;
+      // one reading of the shadow: its edge is lost among leaves, and there are many
+      if (held > 0.0)
+        sun = mix(1.0, textureLod(directionalShadowMap[0], vec3(vShade.xy, vShade.z - 0.0009), 0.0), held);
+    #endif
+    gl_FragColor = vec4(skin * (vSkylit + vSunlit * sun), a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vAir.rgb, vAir.a);
+  }`
+
+const SHADOW_VERTEX = `
+  #define SHADOWONLY
+  attribute vec3 flex;
+  varying vec2 vLeaf;
+  ${WIND_GLSL}
+  void main() {
+    #include <begin_vertex>
+    ${blow(false)}
+    vLeaf = uv;
+    gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+  }`
+const SHADOW_FRAGMENT = `
+  uniform sampler2D uLeaves;
+  varying vec2 vLeaf;
+  void main() {
+    if (texture2D(uLeaves, vLeaf).a < 0.4 && vLeaf.x < 1.5) discard;
+    gl_FragColor = vec4(1.0);
+  }`
+
+/* What everything green is drawn with, and what casts its shadow. `dress` makes a material for
+   plants that are drawn to `last` metres and no further; `tint` is the light laid over them all. */
+export function foliage(time: { value: number }) {
+  const tint = { value: new Color() }
+  const dress = (last = 9999) =>
+    new ShaderMaterial({
+      ...COVERED,
+      vertexColors: true,
+      lights: true,
+      fog: true,
+      uniforms: {
+        ...UniformsUtils.clone(UniformsLib.lights),
+        ...UniformsUtils.clone(UniformsLib.fog),
+        ...air,
+        uTime: time,
+        uWind: wind,
+        uTint: tint,
+        uLast: { value: last },
+        uLeaves: surfaces.leaves,
+        uBark: surfaces.bark,
+      },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
+    })
+  const shadow = new ShaderMaterial({
     side: DoubleSide,
-    map,
-    alphaTest: 0.36,
-    alphaToCoverage: true,
-    // coverage is read from the alpha that is written, but the page must not show through it
-    blending: CustomBlending,
-    blendSrc: OneFactor,
-    blendDst: ZeroFactor,
-    blendSrcAlpha: OneFactor,
-    blendDstAlpha: OneFactor,
+    uniforms: { uTime: time, uWind: wind, uLeaves: surfaces.leaves },
+    vertexShader: SHADOW_VERTEX,
+    fragmentShader: SHADOW_FRAGMENT,
   })
-  material.onBeforeCompile = (shader) => {
-    blown(shader, time)
-    /* Plants come up out of the mist as it thins around them: the castle's mountain stands beyond
-       the fog in a haze of its own, and fully fogged trees would show against it as pale cut-outs.
-       They fade, and never change size; and fade again just before they would touch the lens. */
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform float fogNear;
-        uniform float fogFar;
-        varying float vShown;
-        varying float vGust;`,
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-        { ${blow(true)}
-          vGust = (gust - 0.4) * flex.x * min(uWind, 1.6);
-          float mist = smoothstep(fogNear, fogFar, distance(cameraPosition, spot));
-          vShown = 1.0 - smoothstep(0.72, 0.995, mist);
-          // and what the mist has hidden altogether is not drawn at all
-          if (distance(cameraPosition, instanceMatrix[3].xyz) > fogFar + 24.0) transformed *= 0.0; }`,
-      )
-    const [barkLeft, barkTop] = CELLS.bark
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nvarying float vShown;\nvarying float vGust;',
-      )
-      .replace(
-        '#include <map_fragment>',
-        `vec4 leaf = texture2D(map, vMapUv);
-        // small and far away, a drawing averages out to nothing: give it back its coverage
-        vec2 texel = vMapUv * vec2(textureSize(map, 0));
-        vec2 across = dFdx(texel), down = dFdy(texel);
-        float shrunk = max(0.0, 0.5 * log2(max(dot(across, across), dot(down, down))));
-        // leaves show their paler side as a gust goes through
-        diffuseColor.rgb *= leaf.rgb * ${BRIGHT.toFixed(2)} * (1.0 + 0.3 * vGust);
-        diffuseColor.a = leaf.a * (1.0 + shrunk * 0.28);`,
-      )
-      .replace(
-        '#include <alphatest_fragment>',
-        `#include <alphatest_fragment>
-        float shown = vShown * smoothstep(0.35, 1.5, vFogDepth);
-        if (shown < 0.999) {
-          float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-          diffuseColor.a = clamp(diffuseColor.a * shown + (speck - 0.5) * 0.24, 0.0, 1.0);
-          if (shown < 0.02 || diffuseColor.a < 0.1) discard;
-        }`,
-      )
-      .replace(
-        '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
-      )
-      // one reading of the shadow, not five: its edge is lost among leaves, and there are many
-      .replace(
-        '#include <shadowmap_pars_fragment>',
-        ShaderChunk.shadowmap_pars_fragment.replace(
-          /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy[\s\S]*?\) \* 0\.2;/,
-          'shadow = texture( shadowMap, shadowCoord.xyz );',
-        ),
-      )
-      // light wraps round a mass of leaves, and comes through the ones between here and the sun
-      .replace(
-        '#include <lights_lambert_pars_fragment>',
-        ShaderChunk.lights_lambert_pars_fragment.replace(
-          'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;',
-          `float leafy = 1.0 - step(${barkTop.toFixed(3)}, vMapUv.y) * step(${barkLeft.toFixed(3)}, vMapUv.x);
-          float wrapped = dot(geometryNormal, directLight.direction);
-          float dotNL = saturate(mix(wrapped, wrapped * 0.72 + 0.28, leafy));
-          float through = leafy * pow(saturate(dot(-geometryViewDir, directLight.direction)), 2.5);
-          vec3 irradiance = (dotNL + through * vec3(0.52, 0.56, 0.2)) * directLight.color;`,
-        ),
-      )
-  }
-  const shadow = new MeshDepthMaterial({ map, alphaTest: 0.4, side: DoubleSide })
-  shadow.onBeforeCompile = (shader) => {
-    blown(shader, time)
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>\n{ ${blow(false)}
-        // cast by the body of a plant and a share of its leaves: no one counts them in a shadow
-        transformed *= 1.0 - flex.z; }`,
-    )
-  }
-  return { material, shadow }
+  return { tint, dress, shadow }
+}
+export type Green = ReturnType<typeof foliage>
+
+/* The part of a plant worth casting a shadow: its body and a share of its leaves, for no one
+   counts them in a shadow. The same corners, with fewer of them joined up. */
+export function casting(plant: BufferGeometry) {
+  const flex = plant.attributes.flex,
+    all = plant.index!.array,
+    kept: number[] = []
+  for (let i = 0; i < all.length; i += 3)
+    if (!flex.getZ(all[i])) kept.push(all[i], all[i + 1], all[i + 2])
+  const g = new BufferGeometry()
+  g.setAttribute('position', plant.attributes.position)
+  g.setAttribute('uv', plant.attributes.uv)
+  g.setAttribute('flex', flex)
+  g.setIndex(kept)
+  return g
 }

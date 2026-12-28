@@ -1,7 +1,7 @@
 /* Assembles the scene and runs its loop. Plain three.js on purpose: nothing here changes at
    React's pace, and leaving the React renderer out roughly halves what the page downloads. */
 
-import './air'
+import { air, breathe } from './air'
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -37,13 +37,13 @@ import { createGateway } from './gateway'
 import { createHelpers } from './helpers'
 import { createKeepsakes } from './keepsakes'
 import { createLandscape } from './landscape'
-import { leafTexture } from './leaves'
 import { moodAt } from './moods'
 import { palettes, type Palette } from './palette'
 import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
 import { createRobot } from './robot'
 import { sightAt } from './stops'
+import { loadSurfaces } from './surfaces'
 import { createTraveller } from './traveller'
 import { softDisc } from './water'
 import { createWaypoints } from './waypoints'
@@ -52,12 +52,16 @@ import { gustAt, wind } from './wind'
 
 const PRINTS = 90
 
-export type JourneyWorld = ReturnType<typeof createJourneyWorld>
+export type JourneyWorld = Awaited<ReturnType<typeof createJourneyWorld>>
 
-export function createJourneyWorld(
+/* Lets the page draw and answer between one piece of the scene and the next. */
+const pause = () => new Promise((go) => setTimeout(go))
+
+export async function createJourneyWorld(
   canvas: HTMLCanvasElement,
   { heavy, onSky }: { heavy: boolean; onSky?: (colour: string) => void },
 ) {
+  await loadSurfaces(heavy)
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
@@ -80,7 +84,7 @@ export function createJourneyWorld(
   sun.shadow.mapSize.setScalar(heavy ? 1536 : 1024)
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.012
-  const reach = heavy ? 28 : 18
+  const reach = heavy ? 21 : 16
   Object.assign(sun.shadow.camera, {
     left: -reach,
     right: reach,
@@ -97,13 +101,13 @@ export function createJourneyWorld(
   scene.add(sun, sun.target, fill, ember)
 
   const shared = { time: { value: 0 } }
-  const leaves = leafTexture(heavy),
-    green = foliage(shared.time, leaves)
-  const landscape = createLandscape(green, heavy)
+  const green = foliage(shared.time)
+  const landscape = await createLandscape(renderer, green, shared.time, heavy, pause)
   const castle = createCastle(shared.time, heavy)
   const ridges = createRidges()
   const gateway = createGateway(green)
-  const bridge = createBridge(shared.time, leaves)
+  const bridge = createBridge(shared.time)
+  await pause()
   const traveller = createTraveller()
   const robot = createRobot(heavy)
   const keepsakes = createKeepsakes(),
@@ -127,6 +131,8 @@ export function createJourneyWorld(
     creatures.group,
     debris.group,
   )
+  breathe(scene)
+  await pause()
 
   /* ---------- footprints ---------- */
   const printGeometry = new CircleGeometry(1, 14)
@@ -247,9 +253,10 @@ export function createJourneyWorld(
     fog.far = frame.far
 
     roadPoint(s, 0, at)
-    landscape.update(eye, frame.far)
     ridges.group.position.copy(at)
     aimSun(at)
+    air.uSunWay.value.copy(SUN_FROM).normalize()
+    if (draw) landscape.update(camera, frame.far, sun.target.position, reach, mood.rain)
 
     /* ---------- light and weather ---------- */
     weather.update(mood, at, eye, time, dt)
@@ -299,19 +306,21 @@ export function createJourneyWorld(
     if (draw) renderer.render(scene, camera)
   }
 
-  // a device that struggles even so has its shadows redrawn every other frame
   let frame = 0,
     last = 0,
-    spare = false
-  const governor = createGovernor((sharpness, level) => {
-    renderer.setPixelRatio(sharpest * sharpness)
-    renderer.shadowMap.autoUpdate = level < 2
+    drawn = 0,
+    shadows = 1
+  renderer.shadowMap.autoUpdate = false
+  const governor = createGovernor((effort) => {
+    renderer.setPixelRatio(sharpest * effort.sharpness)
+    shadows = effort.shadows
+    landscape.thin(effort.reach)
   })
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop)
     // a long gap means the tab was hidden — resume gently instead of leaping forward
     if (last) governor.frame(now - last)
-    if ((spare = !spare)) renderer.shadowMap.needsUpdate = true
+    renderer.shadowMap.needsUpdate = drawn++ % shadows === 0
     let left = Math.min(0.25, (now - last) / 1000 || 0.016)
     last = now
     // where drawing is slow the traveller still walks at the same speed, in steps small enough
@@ -323,7 +332,10 @@ export function createJourneyWorld(
   return {
     advance,
     /* Everything the walk will need, readied before it starts rather than as it comes in sight. */
-    prepare: () => renderer.compileAsync(scene, camera),
+    prepare: () => {
+      renderer.shadowMap.needsUpdate = true
+      return renderer.compileAsync(scene, camera)
+    },
     /* Where the reader is and the traveller should make for, in authored seconds, 0..TOTAL. */
     setGoal(T: number) {
       goal = T
@@ -372,6 +384,7 @@ export function createJourneyWorld(
       renderer.setSize(width, height, false)
       camera.aspect = width / height
       narrow = clamp01((1.35 - camera.aspect) / 0.8)
+      landscape.again()
     },
     start() {
       if (frame) return
@@ -395,6 +408,7 @@ export function createJourneyWorld(
         if (o instanceof InstancedMesh) o.dispose()
       })
       weather.dispose()
+      landscape.dispose()
       green.shadow.dispose()
       sun.dispose()
       renderer.dispose()

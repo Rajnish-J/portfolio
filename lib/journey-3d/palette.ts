@@ -9,6 +9,7 @@ export const palettes = {
     ground: '#76833f',
     moss: '#4d6a30',
     trail: '#a98a5c',
+    fallen: '#8a6238', // leaves on the ground
     leaf: '#ffffff',
     rock: '#7c8069',
     mountain: '#758a62',
@@ -49,6 +50,7 @@ export const palettes = {
     ground: '#4b6a55',
     moss: '#33554a',
     trail: '#6a6650',
+    fallen: '#5b5340',
     leaf: '#a9b2c6',
     rock: '#4a5a55',
     mountain: '#40605c',

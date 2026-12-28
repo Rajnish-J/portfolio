@@ -168,11 +168,12 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
       const { createJourneyWorld } = await import('@/lib/journey-3d/world')
       if (gone) return
       const heavy = window.matchMedia('(min-width: 801px) and (pointer: fine)').matches
-      const w = createJourneyWorld(canvas, {
+      const w = await createJourneyWorld(canvas, {
         heavy,
         // the mist is the scene's own sky, whatever the weather is doing
         onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
       })
+      if (gone) return w.dispose()
       world = worldRef.current = w
 
       const html = document.documentElement

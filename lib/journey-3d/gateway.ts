@@ -14,7 +14,7 @@ import {
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Plant, type foliage } from './foliage'
+import { Plant, type Green } from './foliage'
 import type { Palette } from './palette'
 import { LANDMARKS, groundY, headingAt, mix, paced, rnd, roadPoint, smooth } from './path'
 import { mossy } from './shader'
@@ -57,7 +57,7 @@ function mask(stone: Masonry, eyes: BufferGeometry[], frame: Matrix4) {
     front(0.34, 0.74 - Math.abs(i) * 0.1, 1.2 - Math.abs(i) * 0.13, i * 0.37, 0.06, 0.95, i * 0.2)
 }
 
-export function createGateway(green: ReturnType<typeof foliage>) {
+export function createGateway(green: Green) {
   const group = new Group()
   roadPoint(LANDMARKS.gateway, 0, group.position)
   group.rotation.y = headingAt(LANDMARKS.gateway)
@@ -217,7 +217,7 @@ export function createGateway(green: ReturnType<typeof foliage>) {
         '#75664a',
       )
     }
-  const cover = new InstancedMesh(growth.build(), green.material, 1)
+  const cover = new InstancedMesh(growth.build(), green.dress(), 1)
   cover.customDepthMaterial = green.shadow
   cover.setMatrixAt(0, group.matrixWorld)
   cover.castShadow = cover.receiveShadow = true
