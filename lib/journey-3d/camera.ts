@@ -3,6 +3,7 @@
    or, as `seek` goes to 1, toward the castle. Angles are degrees; negative pan looks left. */
 
 import { type PerspectiveCamera, Vector3 } from 'three'
+import { TOTAL } from '@/lib/journey-motion'
 import { CASTLE, groundY, headingAt, mix, roadAt, roadPoint, smooth } from './path'
 
 const FIELDS = ['back', 'side', 'up', 'pan', 'tilt', 'fov', 'seek', 'near', 'far'] as const
@@ -44,11 +45,23 @@ const ROUTE = [
   // the castle is real now
   [47.6, 10.5, 5.6, 1.3, -10, 10, 41, 1, 19.5, 140],
   [51.2, 9.6, 5, 1.3, -9, 10.5, 40, 1, 19.5, 141],
-  // you are here
-  [53.6, 9, 9, 1.5, -22, 8.6, 43, 1, 20, 145],
-  [55.2, 9.6, 9, 1.9, -21, 8, 43, 1, 20, 150],
+  // the star — alongside, with the stone ahead of them
+  [53.6, 6.6, 8.6, 1.5, -36, 5, 41, 0.9, 19.5, 143],
+  [55.4, 7, 8.4, 1.6, -34, 5.5, 41, 0.9, 19.5, 144],
+  // current quest — the helpers at work beside the road
+  [58.2, 6, 8.6, 1.4, -39, 8.5, 41, 0.8, 20, 146],
+  [61.4, 6.6, 8.4, 1.6, -36, 9, 41, 0.85, 20, 148],
+  // new skills — behind again, and the castle standing over the board's shoulder
+  [64, 10.4, 5.6, 1.4, -11, 11, 42, 1, 20, 150],
+  [66.2, 10, 5.4, 1.5, -11, 11, 42, 1, 20, 151],
+  // the summit gathering — wide enough for the tent
+  [68.8, 5.6, 10.8, 2, -42, 4, 42, 0.8, 20, 153],
+  [70.8, 6, 10.4, 2, -40, 4.5, 42, 0.8, 20, 154],
+  // the badge
+  [73.2, 9.6, 7.4, 1.5, -17, 11, 43, 1, 21, 158],
+  [75.2, 10, 7.8, 1.9, -17, 11, 43, 1, 22, 162],
   // so he keeps climbing — rise and let the ridges show
-  [58, 17, 9.5, 5, -13, 5.5, 47, 1, 24, 175],
+  [78, 17, 9.5, 5, -13, 8, 47, 1, 24, 175],
 ]
 
 /* Monotone cubic through the keys: no stop at every key, and no overshoot between them. */
@@ -95,7 +108,7 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
 
   // the tallest boards — the three paths, and the jobs with results — cover the most of a tall
   // screen: stand further off and look higher, so the castle comes out from under them
-  const jobs = smooth(45.2, 47.4, T) * (1 - smooth(55.6, 57.4, T)),
+  const jobs = smooth(45.2, 47.4, T) * (1 - smooth(75.6, 77.4, T)),
     paths = smooth(31.4, 33, T) * (1 - smooth(35.4, 37.4, T))
   const wordy = narrow * Math.max(jobs, paths)
   const back = shot.back * (1 + narrow * 0.2 + wordy * 0.5)
@@ -131,7 +144,7 @@ export function applyFrame(camera: PerspectiveCamera, eye: Vector3, f: ReturnTyp
    built around it — so nothing gets planted across one. `thin` is how close a trunk may stand. */
 export function sightLines(narrow: number) {
   const lines: { from: Vector3; to: Vector3; thin: number }[] = []
-  for (let T = 0; T <= 58; T += 0.25) {
+  for (let T = 0; T <= TOTAL; T += 0.25) {
     const from = new Vector3()
     frameAt(T, roadAt(T), narrow, from)
     const walker = roadPoint(roadAt(T))

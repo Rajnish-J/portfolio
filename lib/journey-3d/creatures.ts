@@ -62,7 +62,7 @@ export function createCreatures() {
   const petal = wing([
     0, 0, 0, 0.075, 0, 0.1, -0.012, 0, 0.115, 0, 0, 0, -0.012, 0, 0.115, -0.085, 0, 0.062,
   ])
-  const HAUNTS = [5, 11, 19, 27, 49, 97, 118, 146, 171].map(paced)
+  const HAUNTS = [5, 11, 19, 27, 49, 97, 118, 146, 171, 217, 262].map(paced)
   const flies = HAUNTS.map((s, i) => ({
     ...pair(petal, morpho),
     i,

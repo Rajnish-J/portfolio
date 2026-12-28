@@ -19,6 +19,7 @@ import { sightLines } from './camera'
 import { broadleaf, canopyTree, fern, type foliage, grass, palm, shrub } from './foliage'
 import { mossy } from './shader'
 import {
+  FIRST_END,
   PATH_GLSL,
   ROAD_END,
   X_START,
@@ -318,8 +319,16 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       return across < thin && height > 3 && from.y + ray.y * flat < at.y + height
     })
 
+  /* Planted in two goes. The first is the jungle as it was laid out, to where the road used to end;
+     the second carries it on with seeds of its own, as thickly. In one go over the whole length,
+     every tree would stand somewhere new each time the road was made longer. */
   const x0 = X_START + 4,
-    x1 = xAt(ROAD_END) + 74
+    x1 = xAt(FIRST_END) + 74,
+    x2 = xAt(ROAD_END) + 74
+  const PLOTS = [
+    { from: x0, to: x1, share: 1, seed: 0 },
+    { from: x1, to: x2, share: (x2 - x1) / (x1 - x0), seed: 200000 },
+  ]
   const up = new Vector3(0, 1, 0),
     q = new Quaternion(),
     at = new Vector3(),
@@ -328,12 +337,9 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
   KINDS.forEach((kind, k) => {
     const geometries = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3, heavy))
     const batches = new Map<string, { variant: number; list: Matrix4[]; hues: Color[] }>()
-    const count = Math.round(kind.count * (heavy ? 1 : 0.36))
-    for (let n = 0; n < count; n++) {
-      const i = n + k * 9000
-      const x = mix(x0, x1, rnd(i * 1.31 + 5))
+    const sow = (n: number, i: number, x: number) => {
       const wilds = wildsAt(sAt(x))
-      if (rnd(i * 6.7 + 3) > wilds[kind.layer]) continue
+      if (rnd(i * 6.7 + 3) > wilds[kind.layer]) return
       const side = rnd(i * 3.7 + 2) > 0.5 ? 1 : -1
       const canopy = kind.layer === 'canopy'
       // set back on the far side at first, so mist can gather behind the opening words
@@ -345,13 +351,13 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
         side *
           (verge * mix(1, 1.3, rnd(i + 0.5)) + Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
       const lush = kind.drifts ? meadow(x, z) : 1
-      if (rnd(i * 9.1 + 7) > lush) continue
-      if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) continue
+      if (rnd(i * 9.1 + 7) > lush) return
+      if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) return
       // the higher the road climbs, the lower everything grows
       const thin = canopy ? mix(1, 0.62, smooth(paced(95), paced(185), x)) : 1
       const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin * mix(0.6, 1, lush)
       at.set(x, groundY(x, z), z)
-      if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) continue
+      if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) return
       q.setFromAxisAngle(up, rnd(i * 4.4) * Math.PI * 2)
       const variant = n % geometries.length
       const key = `${variant}:${Math.floor(x / STRETCH)}`
@@ -360,6 +366,13 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       batch.list.push(new Matrix4().compose(at, q, new Vector3(size, size, size)))
       const b = mix(0.78, 1.16, rnd(i * 8.7))
       batch.hues.push(hue.setRGB(b * mix(0.88, 1.14, rnd(i * 2.9)), b, b * 0.94).clone())
+    }
+    for (const { from, to, share, seed } of PLOTS) {
+      const count = Math.round(kind.count * (heavy ? 1 : 0.36) * share)
+      for (let n = 0; n < count; n++) {
+        const i = n + k * 9000 + seed
+        sow(n, i, mix(from, to, rnd(i * 1.31 + 5)))
+      }
     }
     batches.forEach(({ variant, list, hues }) => {
       // the camera looks up the road: nearest first, so what they hide is never worked out
@@ -382,11 +395,14 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
   })
 
   const rockCount = heavy ? 310 : 140
-  const rocks = new InstancedMesh(boulder(), rockMaterial, rockCount)
+  const last = xAt(FIRST_END) + 24,
+    more = Math.round((rockCount * (xAt(ROAD_END) - xAt(FIRST_END))) / (last + 10))
+  const rocks = new InstancedMesh(boulder(), rockMaterial, rockCount + more)
   rocks.count = 0
   rocks.frustumCulled = false
-  for (let i = 0; i < rockCount; i++) {
-    const x = mix(-10, xAt(ROAD_END) + 24, rnd(i * 7.7 + 0.3))
+  for (let i = 0; i < rockCount + more; i++) {
+    const along = rnd(i * 7.7 + 0.3)
+    const x = i < rockCount ? mix(-10, last, along) : mix(last, xAt(ROAD_END) + 24, along)
     const side = rnd(i * 6.1 + 4) > 0.5 ? 1 : -1
     // boulders on the high ground, pebbles in the woods, and none of them in the way
     const r = mix(

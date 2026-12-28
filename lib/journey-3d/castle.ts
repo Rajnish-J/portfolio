@@ -44,7 +44,8 @@ const CLARITY = [
   [27.4, 0.38, 0.15, 0.9],
   [36, 0.36, 0.12, 0.9],
   [47, 0.26, 0.06, 0.95],
-  [58, 0.16, 0, 1],
+  [58, 0.17, 0.02, 1],
+  [78, 0.1, 0, 1],
 ]
 
 /* Scene fog would erase anything this far away, so these materials carry their own air:
@@ -80,8 +81,11 @@ const WINGS = {
   intern: [37.2, 39.8], // the gatehouse and the front towers
   onJob: [41.2, 45], // the far towers
   trainee: [47, 51], // the great hall
-  associate: [53, 55.2], // the keep
-  future: [56.5, 57.6], // the lantern room at its top
+  award: [53.4, 55], // a tower of its own beside it
+  associate: [57.6, 61], // the keep
+  courses: [63.6, 65], // and the turrets that hang from it
+  azure: [72.8, 74.2],
+  future: [76.5, 77.6], // the lantern room at its top
 }
 type Wing = keyof typeof WINGS
 const ROAD_LIT = [36.6, 52.5]
@@ -253,10 +257,10 @@ function castleGeometry() {
     for (const y of [4.4, 7.6]) windowOn(1, -2.2 + k * 2.7, 3.55, y, Math.PI, 'trainee', 1.4)
   tower(2.4, 6.4, 1.35, 16.5, 5.6, 'trainee')
   tower(-2.6, -7, 1.45, 15.5, 6, 'trainee')
-  tower(3.8, -5.4, 1.3, 20, 6, 'associate')
+  tower(3.8, -5.4, 1.3, 20, 6, 'award')
   tower(-1.2, 3.9, 2.5, 21, 3.4, 'associate')
-  tower(-3.3, 2.1, 0.85, 17.4, 3.4, 'associate', 13.4)
-  tower(-2.6, 6.2, 0.8, 15.6, 3.2, 'associate', 12)
+  tower(-3.3, 2.1, 0.85, 17.4, 3.4, 'courses', 13.4)
+  tower(-2.6, 6.2, 0.8, 15.6, 3.2, 'azure', 12)
   tower(-1.2, 3.9, 1.5, 27.2, 7.4, 'future', 22)
   // a high passage from the keep across to the hall tower
   stone.push(at(new BoxGeometry(1, 1.1, 8.4), 0.4, 14.4, -0.8))

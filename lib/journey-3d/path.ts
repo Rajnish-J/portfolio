@@ -6,7 +6,7 @@
    the clock every beat of text is written against. roadAt() ties the two together. */
 
 import { Vector3 } from 'three'
-import { CUES } from '@/lib/journey-motion'
+import { CUES, TOTAL } from '@/lib/journey-motion'
 
 export const rnd = (i: number) => {
   const s = Math.sin(i * 127.1 + 31.73) * 43758.5453
@@ -47,7 +47,10 @@ export function roadAt(T: number) {
   const ramp = 2.2
   return rest + PACE * (t <= ramp ? (t * t) / (2 * ramp) : ramp / 2 + (t - ramp))
 }
-export const ROAD_END = roadAt(58)
+export const ROAD_END = roadAt(TOTAL)
+/* Where the road ended when the land was laid out. The castle was placed, and the jungle planted,
+   by that; the road has since been carried on past it, and neither may move because of it. */
+export const FIRST_END = roadAt(58)
 
 /* ---------- plan ---------- */
 
@@ -115,8 +118,13 @@ const PROFILE = [
   [174, 22.2],
   [187, 25.6],
   [199, 27.6],
-  [225, 29],
-  [310, 26],
+  [225, 29.4],
+  [233, 29.8],
+  [247, 32.6],
+  [256, 33.2],
+  [268, 35.4],
+  [284, 36],
+  [330, 34],
 ].map(([s, y]) => [paced(s), paced(y)])
 const profileAt = (s: number) => {
   let i = 1
@@ -198,5 +206,5 @@ export function roadPoint(s: number, side = 0, out = new Vector3()) {
 }
 
 /* The castle stands well off the end of the road and above it: closer all the way, never near. */
-const end = roadPoint(ROAD_END)
+const end = roadPoint(FIRST_END)
 export const CASTLE = new Vector3(end.x + 205, end.y + 9, end.z - 6)
