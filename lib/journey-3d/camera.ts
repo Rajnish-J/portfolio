@@ -110,7 +110,7 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
 
   // the tallest boards — the three paths, and the jobs with results — cover the most of a tall
   // screen: stand further off and look higher, so the castle comes out from under them
-  const jobs = smooth(45.2, 47.4, T) * (1 - smooth(75.6, 77.4, T)),
+  const jobs = smooth(41, 43.2, T) * (1 - smooth(75.6, 77.4, T)),
     paths = smooth(31.4, 33, T) * (1 - smooth(35.4, 37.4, T))
   const wordy = narrow * Math.max(jobs, paths)
   const back = shot.back * (1 + narrow * 0.2 + wordy * 0.5)
