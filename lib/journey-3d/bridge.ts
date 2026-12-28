@@ -22,7 +22,6 @@ import {
   TorusGeometry,
   TubeGeometry,
   Vector3,
-  type DataTexture,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Plant, foliage } from './foliage'
@@ -44,13 +43,13 @@ import {
   walkY,
   xAt,
 } from './path'
-import { flowing, mossy, sagging } from './shader'
+import { flowing, grained, mossy, sagging } from './shader'
 import { Masonry } from './stonework'
 import { ribbon, softDisc } from './water'
 
 const RAIL = 0.74
 
-export function createBridge(time: { value: number }, leaves: DataTexture) {
+export function createBridge(time: { value: number }) {
   const group = new Group()
   const along = (u: number, side: number, up: number) => {
     const x = X_BRIDGE + u * BRIDGE_HALF
@@ -63,6 +62,8 @@ export function createBridge(time: { value: number }, leaves: DataTexture) {
     posts = new MeshLambertMaterial({ flatShading: true })
   sagging(timber)
   sagging(rope)
+  grained(timber, { size: 0.9 })
+  grained(posts, { size: 0.9 })
 
   /* ---------- deck ---------- */
   const PLANKS = 60
@@ -164,7 +165,8 @@ export function createBridge(time: { value: number }, leaves: DataTexture) {
   group.add(uprights, blocks)
 
   /* ---------- creepers ---------- */
-  const { material: leaf, shadow } = foliage(time, leaves) // its own, for it gives with the bridge
+  const green = foliage(time), // its own, for it gives with the bridge
+    leaf = green.dress()
   sagging(leaf)
   const growth = new Plant()
   for (let i = 0; i < 20; i++) {
@@ -176,7 +178,7 @@ export function createBridge(time: { value: number }, leaves: DataTexture) {
   const creepers = new InstancedMesh(growth.build(), leaf, 1)
   creepers.setMatrixAt(0, new Matrix4())
   creepers.castShadow = true
-  creepers.customDepthMaterial = shadow
+  creepers.customDepthMaterial = green.shadow
   creepers.frustumCulled = false
   group.add(creepers)
 
@@ -250,7 +252,7 @@ export function createBridge(time: { value: number }, leaves: DataTexture) {
       rope.color.set(p.rope)
       rock.color.set(p.stone)
       moss.value.set(p.moss)
-      leaf.color.set(p.leaf)
+      green.tint.value.set(p.leaf)
       water.color.set(p.water)
       spume.set(p.water)
     },

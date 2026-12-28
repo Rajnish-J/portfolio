@@ -270,7 +270,7 @@ export default async function Page() {
                   <span>{item.title}</span>
                   <span className="credential-meta">
                     {item.issuer}
-                    {'status' in item && item.status ? ` · ${item.status}` : ''}
+                    {'date' in item && item.date ? ` · ${item.date}` : ''}
                   </span>
                 </li>
               ))}

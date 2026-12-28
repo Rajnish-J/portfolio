@@ -63,7 +63,7 @@ function moonTexture() {
   return new CanvasTexture(c)
 }
 
-export function createWeather(heavy: boolean, from: Vector3) {
+export function createWeather(heavy: boolean, sun: Vector3) {
   const group = new Group()
   const disc = softDisc()
 
@@ -318,7 +318,6 @@ export function createWeather(heavy: boolean, from: Vector3) {
       splashMaterial.color.set(dark ? '#a9c8cc' : '#ffffff')
       boltMaterial.color.set(dark ? '#e4f3ff' : '#ffffff')
       beamMaterial.uniforms.uTint.value.set(dark ? '#8fb9c9' : '#fff3cf')
-      beamMaterial.uniforms.uAxis.value.copy(from).normalize()
       beamMaterial.blending = blend
     },
     update(mood: Mood, walker: Vector3, eye: Vector3, time: number, dt: number) {
@@ -356,6 +355,7 @@ export function createWeather(heavy: boolean, from: Vector3) {
 
       beams.visible = mood.shafts > 0.01
       beamMaterial.uniforms.uTime.value = time
+      beamMaterial.uniforms.uAxis.value.copy(sun)
       beamMaterial.uniforms.uAmount.value = mood.shafts * (dark ? 0.16 : 0.34)
 
       wispMaterial.color.copy(mood.sky)

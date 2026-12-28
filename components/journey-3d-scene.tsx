@@ -5,9 +5,11 @@
    a walking pace, and it is the traveller's own time that brings each stop's board down. When the
    reader gets too far ahead to be walked to, mist closes and opens on the traveller already there.
    Text is ordinary HTML and is there from the first paint; three.js loads after it, and the
-   original 2D scene stands in wherever WebGL or motion is unavailable. */
+   original 2D scene stands in wherever WebGL or motion is unavailable.
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+   At each camp a real button follows the fire about the screen, and opens the paper left there. */
+
+import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -18,10 +20,14 @@ import {
   chapterOneLabel,
   chapterTwoLabel,
   continuesCard,
+  hereLabel,
   invitation,
   type Beat,
+  type Emblem,
 } from '@/lib/journey-beats'
-import { jumpTo } from '@/components/journey-smooth-scroll'
+import { JourneyPaper } from '@/components/journey-paper'
+import { holdScroll, jumpTo } from '@/components/journey-smooth-scroll'
+import { checkpoints, type CampName } from '@/lib/journey-checkpoints'
 import { CUES, TOTAL } from '@/lib/journey-motion'
 import { progressForT, warp } from '@/lib/journey-pacing'
 import type { JourneyWorld } from '@/lib/journey-3d/world'
@@ -49,6 +55,8 @@ const TODAY = today.at + fadeIn(today) + 0.3 // its words fully up
 const VEIL = 0.4 // seconds for the mist to close; it takes twice that to open
 const TOO_FAR = 9 // seconds of story the reader can be ahead before the mist brings the traveller on
 const RACING = 2.5 // story seconds a second: faster than this, and they would only be left again
+const CAMPS = Object.keys(checkpoints) as CampName[]
+const TAG = 88 // half the width of a camp's tag and a little over, in pixels: how near an edge it goes
 const STEPS_SHORT = 0.9 // and how far short of them the traveller is set down, to walk the last of it
 
 function supportsWebGL() {
@@ -61,9 +69,18 @@ function supportsWebGL() {
 
 type Stop = Partial<Beat> & { sign: string; title: string[]; rows?: [string, string][] }
 
+/* What is mounted over a milestone's name, struck from one sheet of brass. */
+const EMBLEMS: Record<Emblem, string> = {
+  star: 'M20 4l4.7 10.2 11.1 1.3-8.2 7.6 2.2 11L20 28.6l-9.8 5.5 2.2-11-8.2-7.6 11.1-1.3z',
+  book: 'M19 10.5C15 7.6 9.6 7 4 7.8v22.6c5.6-.8 11-.2 15 2.7zM21 10.5c4-2.900 9.400-3.500 15-2.700v22.600c-5.600-.8-11-.2-15 2.700z',
+  banner: 'M8 4h2.600v32H8zM12 6h21l-5.200 6.500L33 19H12zM12 22h13l-3.600 4.500L25 31H12z',
+  badge:
+    'M20 3l4.300 3.100 5.300-.1 1.500 5.100 4.400 3-1.800 5 1.800 5-4.400 3-.5 1.700L34 37l-5.300-1.400L25 39l-3.400-7.900L20 32l-1.600-.9L15 39l-3.700-3.400L6 37l3.400-8.200-.5-1.700-4.400-3 1.800-5-1.800-5 4.400-3L10.400 6l5.300.1zM20 12a7 7 0 100 14 7 7 0 000-14z',
+}
+
 /* The one board, hung at every stop with something new painted on it. */
 function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<HTMLElement> }) {
-  const { sign, title, eyebrow, role, body, rows, here, side } = stop
+  const { sign, title, eyebrow, role, body, rows, ai, emblem, here, side } = stop
   const [when, ...where] = eyebrow?.split(' · ') ?? []
   return (
     <article
@@ -76,12 +93,17 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
       <div className="j3d-hang">
         <p className="j3d-plank j3d-sign">{sign}</p>
         <div className="j3d-plank j3d-head">
+          {emblem && (
+            <svg className="j3d-emblem" viewBox="0 0 40 40" aria-hidden="true">
+              <path d={EMBLEMS[emblem]} fillRule="evenodd" />
+            </svg>
+          )}
           <h2 ref={heading as Ref<HTMLHeadingElement>} tabIndex={heading ? -1 : undefined}>
             {title.join(' ')}
           </h2>
           {role && (
             <p>
-              {role} {here && <mark>You are here</mark>}
+              {role} {here && <mark>{hereLabel}</mark>}
             </p>
           )}
         </div>
@@ -93,7 +115,7 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
               </p>
             )}
             {/* where there are results they show the same work in fewer words */}
-            {body && <p className={rows && role ? 'sr-only' : undefined}>{body}</p>}
+            {body && <p className={rows && (role || emblem) ? 'sr-only' : undefined}>{body}</p>}
             {rows && (
               <dl>
                 {rows.map(([name, text]) => (
@@ -103,6 +125,20 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
                   </div>
                 ))}
               </dl>
+            )}
+            {ai && (
+              <p className="j3d-ai">
+                <b>AI</b>{' '}
+                {ai.map((item, i) => (
+                  <Fragment key={item}>
+                    {/* broken between names, never inside one or before its dot */}
+                    <span>
+                      {item}
+                      {i < ai.length - 1 && ' ·'}
+                    </span>{' '}
+                  </Fragment>
+                ))}
+              </p>
             )}
           </div>
         )}
@@ -120,6 +156,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const veilRef = useRef<HTMLDivElement>(null)
   const todayRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
+  const campRefs = useRef<Partial<Record<CampName, HTMLButtonElement | null>>>({})
+  const paperRefs = useRef<Partial<Record<CampName, HTMLDialogElement | null>>>({})
   const mistRef = useRef<'clear' | 'closing' | 'closed' | 'opening'>('clear')
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
@@ -131,6 +169,19 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
     let world: JourneyWorld | null = null
     let gone = false
     const cleanups: (() => void)[] = []
+    const onCamp = (name: CampName, x: number, y: number, shown: boolean) => {
+      const tag = campRefs.current[name]
+      if (!tag) return
+      if (tag.dataset.shown !== String(shown)) {
+        tag.dataset.shown = String(shown)
+        // so that the paper is there by the time it is asked for
+        if (shown) new Image().src = '/journey/paper.webp'
+      }
+      if (!shown) return
+      const lean = Math.min(Math.max(x, TAG), canvas.clientWidth - TAG) - x
+      tag.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+      tag.style.setProperty('--lean', `${lean.toFixed(1)}px`)
+    }
 
     const begin = async () => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !supportsWebGL())
@@ -138,11 +189,13 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
       const { createJourneyWorld } = await import('@/lib/journey-3d/world')
       if (gone) return
       const heavy = window.matchMedia('(min-width: 801px) and (pointer: fine)').matches
-      const w = createJourneyWorld(canvas, {
+      const w = await createJourneyWorld(canvas, {
         heavy,
         // the mist is the scene's own sky, whatever the weather is doing
         onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
+        onCamp,
       })
+      if (gone) return w.dispose()
       world = worldRef.current = w
 
       const html = document.documentElement
@@ -290,6 +343,17 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
     todayRef.current?.focus({ preventScroll: true })
   }
 
+  /* While a paper is open the page stays where it is, and the scene waits behind it. */
+  const openPaper = (name: CampName) => {
+    paperRefs.current[name]?.showModal()
+    holdScroll(true)
+    worldRef.current?.stop()
+  }
+  const closePaper = () => {
+    holdScroll(false)
+    worldRef.current?.start()
+  }
+
   if (flat)
     return (
       <>
@@ -301,11 +365,27 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   return (
     <section ref={rootRef} className="j3d-scene" aria-label="Scroll-driven career journey">
       <h1 className="sr-only">Rajnish J — the journey</h1>
-      <div className="j3d-stage">
+      <div className="j3d-stage" data-covers-page={ready}>
         <canvas ref={canvasRef} className="j3d-canvas" data-ready={ready} aria-hidden="true" />
         <button ref={skipRef} type="button" className="j3d-skip" onClick={skipToToday}>
           Skip to today <ArrowDown size={15} aria-hidden="true" />
         </button>
+        {CAMPS.map((name) => (
+          <button
+            key={name}
+            ref={(el) => {
+              campRefs.current[name] = el
+            }}
+            type="button"
+            className="j3d-camp"
+            aria-haspopup="dialog"
+            onClick={() => openPaper(name)}
+          >
+            <span>
+              Read the scroll<span className="sr-only">: {checkpoints[name].title}</span>
+            </span>
+          </button>
+        ))}
         <div className="j3d-type">
           <div className="j3d-sill" data-at={-9} data-out={1.6} />
           {beats.map((b) => (
@@ -334,6 +414,17 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         </div>
         <div ref={veilRef} className="j3d-veil" aria-hidden="true" />
       </div>
+      {CAMPS.map((name) => (
+        <JourneyPaper
+          key={name}
+          id={`paper-${name}`}
+          paper={checkpoints[name]}
+          ref={(el) => {
+            paperRefs.current[name] = el
+          }}
+          onClose={closePaper}
+        />
+      ))}
     </section>
   )
 }
