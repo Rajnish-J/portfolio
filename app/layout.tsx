@@ -9,7 +9,7 @@ import { GlyphMatrix } from '@/components/glyph-matrix'
 import './globals.css'
 
 // Self-hosted (latin subset) to avoid Turbopack's next/font/google failures. Exposed as
-// --font-poppins; globals.css points --font-sans/--font-mono at it (except on /journey).
+// --font-poppins; globals.css points --font-sans/--font-mono at it.
 const poppins = localFont({
   src: [
     { path: './fonts/poppins-400.woff2', weight: '400', style: 'normal' },

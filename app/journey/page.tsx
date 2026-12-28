@@ -1,32 +1,30 @@
 import { ArrowDown } from 'lucide-react'
-import { Cinzel, Instrument_Serif, Inter } from 'next/font/google'
+import localFont from 'next/font/local'
 import { SiteHeader } from '@/components/site-header'
 import { BackLink } from '@/components/back-link'
 import { JourneyIntro } from '@/components/journey-intro'
 import { JourneySmoothScroll } from '@/components/journey-smooth-scroll'
 import { Journey3dScene } from '@/components/journey-3d-scene'
 
+/* Self-hosted (latin subset) rather than next/font/google: Turbopack's Google font loader breaks
+   on some of the URLs Google serves. The small text is the site's own Poppins (app/layout.tsx). */
+
 /* cut like an inscription, for the wooden board */
-const carved = Cinzel({
-  subsets: ['latin'],
+const carved = localFont({
+  src: './fonts/cinzel-800-latin.woff2',
   weight: '800',
   variable: '--j-carved',
   display: 'swap',
 })
 /* only the 2D scene uses it, and only where that has to stand in */
-const serif = Instrument_Serif({
-  subsets: ['latin'],
-  weight: '400',
-  style: ['normal', 'italic'],
+const serif = localFont({
+  src: [
+    { path: './fonts/instrument-serif-latin.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/instrument-serif-italic-latin.woff2', weight: '400', style: 'italic' },
+  ],
   variable: '--j-serif',
   display: 'swap',
   preload: false,
-})
-const sans = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--j-sans',
-  display: 'swap',
 })
 
 export const metadata = {
@@ -61,7 +59,7 @@ const flatIntro = (
 
 export default function JourneyPage() {
   return (
-    <main className={`${carved.variable} ${serif.variable} ${sans.variable} j3d-page`}>
+    <main className={`${carved.variable} ${serif.variable} j3d-page`}>
       <JourneySmoothScroll />
       <SiteHeader />
       <Journey3dScene flatIntro={flatIntro} />
