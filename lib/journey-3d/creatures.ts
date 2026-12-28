@@ -23,9 +23,54 @@ import { CASTLE, damp, mix, paced, rnd, roadAt, roadPoint, smooth } from './path
 import { patch } from './shader'
 import { DOWNWIND, gustAt } from './wind'
 
-const wing = (points: number[]) => {
+/* One side of a butterfly, fore wing and hind wing, dark along the edges. +x is forward, and it
+   reaches out along +z. */
+function petals() {
+  const WINGS = [
+    [
+      [0.006, 0.004],
+      [0.06, 0.03],
+      [0.092, 0.072],
+      [0.099, 0.112],
+      [0.082, 0.134],
+      [0.044, 0.118],
+      [0.012, 0.088],
+    ],
+    [
+      [0, 0.004],
+      [0.008, 0.06],
+      [-0.012, 0.096],
+      [-0.044, 0.104],
+      [-0.074, 0.086],
+      [-0.08, 0.05],
+      [-0.044, 0.014],
+    ],
+  ]
+  const at: number[] = [],
+    tone: number[] = []
+  const put = ([x, z]: number[], lift: number, shade: number) => {
+    at.push(x, lift, z)
+    tone.push(shade, shade, shade)
+  }
+  WINGS.forEach((edge, k) => {
+    const n = edge.length
+    const mid = edge.reduce((sum, p) => [sum[0] + p[0] / n, sum[1] + p[1] / n], [0, 0])
+    const inner = edge.map((p) => [mix(mid[0], p[0], 0.74), mix(mid[1], p[1], 0.74)])
+    const lift = k * -0.002
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n
+      for (const p of [mid, inner[i], inner[j]]) put(p, lift, 1)
+      put(inner[i], lift, 1)
+      put(edge[i], lift, 0.1)
+      put(edge[j], lift, 0.1)
+      put(inner[i], lift, 1)
+      put(edge[j], lift, 0.1)
+      put(inner[j], lift, 1)
+    }
+  })
   const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(points, 3))
+  g.setAttribute('position', new Float32BufferAttribute(at, 3))
+  g.setAttribute('color', new Float32BufferAttribute(tone, 3))
   g.computeVertexNormals()
   return g
 }
@@ -218,10 +263,8 @@ export function createCreatures() {
   const flock = createFlock()
   group.add(flock.mesh)
 
-  const morpho = new MeshLambertMaterial({ side: DoubleSide })
-  const petal = wing([
-    0, 0, 0, 0.075, 0, 0.1, -0.012, 0, 0.115, 0, 0, 0, -0.012, 0, 0.115, -0.085, 0, 0.062,
-  ])
+  const morpho = new MeshLambertMaterial({ side: DoubleSide, vertexColors: true })
+  const petal = petals()
   const HAUNTS = [5, 11, 19, 27, 49, 97, 118, 146, 171, 217, 262].map(paced)
   const flies = HAUNTS.map((s, i) => ({
     ...pair(petal, morpho),
