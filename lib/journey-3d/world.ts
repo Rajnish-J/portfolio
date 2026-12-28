@@ -262,6 +262,7 @@ export async function createJourneyWorld(
     roadPoint(s, 0, at)
     ridges.group.position.copy(at)
     green.veil.value = heavens.update(moment, dark, mood.sky, sunWay)
+    heavens.banks.look(eye, -frame.yaw, frame.near, frame.far)
     aimSun(at)
     if (draw) landscape.update(camera, frame, sun.target.position, reach, mood.rain)
 

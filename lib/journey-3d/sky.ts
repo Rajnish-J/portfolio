@@ -15,6 +15,7 @@ import {
   type Vector3,
 } from 'three'
 import { AIR_GLSL, air } from './air'
+import { BANK_GLSL, createBanks } from './banks'
 import { mix, smooth } from './path'
 import { surfaces, type SkyName } from './surfaces'
 
@@ -63,8 +64,10 @@ const NIGHT: Hour[] = [
 ]
 
 export function createSky() {
+  const banks = createBanks()
   const uniforms = {
     ...air,
+    uBank: banks.uBank,
     fogColor: { value: new Color() },
     uSkyA: { value: null as Texture | null },
     uSkyB: { value: null as Texture | null },
@@ -90,6 +93,7 @@ export function createSky() {
       uniform vec4 uTurn;
       varying vec3 vWay;
       ${AIR_GLSL}
+      ${BANK_GLSL}
       void main() {
         vec3 way = normalize(vWay);
         // the photographs run from three degrees below the horizon to straight overhead
@@ -98,7 +102,7 @@ export function createSky() {
         if (uTurn.z > 0.0)
           seen = mix(seen, texture2D(uSkyB, vec2(round + uTurn.y, up)).rgb * uTintB, uTurn.z);
         float low = 1.0 - smoothstep(-0.02, 0.3, way.y);
-        gl_FragColor = vec4(mix(seen, airAt(fogColor, way), max(uTurn.w, low * low)), 1.0);
+        gl_FragColor = vec4(mix(seen, airAt(fogColor, way), max(uTurn.w, max(low * low, bankAt(way)))), 1.0);
       }`,
   })
   const dome = new Mesh(new SphereGeometry(10, 32, 16), material)
@@ -111,6 +115,7 @@ export function createSky() {
   const shown = (hex: string, out: Color) => out.setStyle(hex, 'srgb-linear')
   return {
     dome,
+    banks,
     /* Points `sun` the way it stands at `T`, and dresses the sky to match. Gives back how nearly
        mist hides the sky altogether, 0..1. */
     update(T: number, dark: boolean, mist: Color, sun: Vector3) {
