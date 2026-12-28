@@ -24,7 +24,10 @@ import { mossy } from './shader'
 import { createStand, type Planted, type View } from './stands'
 import { taken } from './stops'
 import {
+  CASTLE,
   FIRST_END,
+  GATE,
+  HILL,
   ROAD_END,
   X_START,
   clamp01,
@@ -220,6 +223,15 @@ const meadow = (x: number, z: number) =>
       0.5 * Math.sin(x * 1.1 + z * 0.8),
   )
 
+/* Whether something `radius` across would stand in the palace, or in front of its gate. */
+function within(x: number, z: number, radius: number) {
+  const beside = Math.abs(z - CASTLE.z) - radius,
+    on = x - CASTLE.x
+  if (on < -GATE - 16 - radius || on > 28 + radius) return false
+  if (on < -GATE - 3) return beside < (radius > 2.5 ? 26 : 9) // the way up to it
+  return beside < (on > -20 && on < 16 ? 45 : 35)
+}
+
 const STRETCH = 48 // metres of rocks per batch, so what is out of frame is never drawn
 const EYE_BACK = 40 // about how far off a tree is when its picture gives way to the tree itself
 
@@ -261,6 +273,8 @@ export async function createLandscape(
     { from: x0, to: x1, share: 1, seed: 0 },
     { from: x1, to: x2, share: (x2 - x1) / (x1 - x0), seed: 200000 },
   ]
+  /* And the palace's hill, which is all trees: round about it, close under the walls and beyond. */
+  const HILLSIDE = heavy ? 520 : 260
   const q = new Quaternion(),
     at = new Vector3(),
     hue = new Color()
@@ -270,9 +284,9 @@ export async function createLandscape(
     const grown = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3, heavy))
     const lists: Planted[][] = grown.map(() => [])
     const tree = kind.layer !== 'floor'
-    const sow = (n: number, i: number, x: number) => {
+    const sow = (n: number, i: number, x: number, set?: number) => {
       const wilds = wildsAt(sAt(x))
-      if (rnd(i * 6.7 + 3) > wilds[kind.layer]) return
+      if (set === undefined && rnd(i * 6.7 + 3) > wilds[kind.layer]) return
       const side = rnd(i * 3.7 + 2) > 0.5 ? 1 : -1
       const canopy = kind.layer === 'canopy'
       // set back on the far side at first, so mist can gather behind the opening words
@@ -280,9 +294,11 @@ export async function createLandscape(
         ? Math.max(wilds.clear, side < 0 ? mix(7.5, 4, smooth(paced(8), paced(30), x)) : 0)
         : kind.verge
       const z =
+        set ??
         pathZ(x) +
-        side *
-          (verge * mix(1, 1.3, rnd(i + 0.5)) + Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
+          side *
+            (verge * mix(1, 1.3, rnd(i + 0.5)) +
+              Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
       const lush = kind.drifts ? meadow(x, z) : 1
       if (rnd(i * 9.1 + 7) > lush) return
       if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) return
@@ -291,6 +307,7 @@ export async function createLandscape(
       const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin * mix(0.6, 1, lush)
       at.set(x, groundY(x, z), z)
       if (taken(x, z, Math.min(1.6, kind.crown[1] * size * 0.6))) return
+      if (within(x, z, kind.whole[1] * size * 0.8)) return
       if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) return
       // a tree shows the lens one of the sides it was pictured from, as the lens comes up
       const bearing = Math.atan2(pathZ(x - EYE_BACK) - z, EYE_BACK)
@@ -314,12 +331,20 @@ export async function createLandscape(
         sow(n, i, mix(from, to, rnd(i * 1.31 + 5)))
       }
     }
+    if (tree)
+      for (let n = 0; n < HILLSIDE * (kind.layer === 'canopy' ? 0.8 : 0.2); n++) {
+        const i = n + k * 9000 + 400000
+        const a = rnd(i * 1.7) * Math.PI * 2,
+          r = mix(38, 90, Math.pow(rnd(i * 2.9), 0.8))
+        const x = CASTLE.x - Math.cos(a) * r * 0.9
+        if (x > HILL[1]) sow(n, i, x, CASTLE.z + Math.sin(a) * r)
+      }
     sown.push({ kind, grown, lists })
     await breathe()
   }
 
   const trees = sown.filter(({ kind }) => kind.layer !== 'floor').flatMap(({ grown }) => grown)
-  const away = createFaraway(renderer, trees, { green, most: 900, heavy })
+  const away = createFaraway(renderer, trees, { green, most: 1400, heavy })
   group.add(away.group)
   await breathe()
   const stands = sown.flatMap(({ kind, grown, lists }) =>
@@ -446,7 +471,7 @@ export async function createLandscape(
       const view: View = { eye, frustum, near, far }
       away.clear()
       stands.forEach((one) => one.look(view))
-      away.show(near, far)
+      away.show()
     },
     /* Draw small plants only to this share of the usual distance, drawing in a little at a time. */
     thin(share: number) {

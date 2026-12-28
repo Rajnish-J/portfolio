@@ -18,7 +18,7 @@ import {
   ZeroFactor,
 } from 'three'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { AIR_GLSL, air } from './air'
+import { AIR_GLSL, FIRE_GLSL, air } from './air'
 import { BRIGHT, on, type Leaf } from './leaves'
 import { mix, rnd } from './path'
 import { EVEN, surfaces } from './surfaces'
@@ -683,6 +683,7 @@ const VERTEX = `
   varying vec4 vShade;
   ${WIND_GLSL}
   ${AIR_GLSL}
+  ${FIRE_GLSL}
   ${LEAFLIGHT}
   void main() {
     #include <begin_vertex>
@@ -695,7 +696,7 @@ const VERTEX = `
     vec3 way = world.xyz - cameraPosition;
     float away = length(way);
     way /= away;
-    float mist = smoothstep(fogNear, fogFar, away);
+    float mist = mistAt(world.xyz, away, fogNear, fogFar);
     vAir = vec4(airAt(fogColor, way), mist);
     /* Plants come up out of the mist as it thins around them: the castle's hill stands beyond it in
        a haze of its own, and fully misted trees would show against that as pale cut-outs. They
@@ -729,6 +730,7 @@ const VERTEX = `
       vSkylit += pointLights[0].color * wrapped(dot(facing, lamp / gap))
         * pow2(saturate(1.0 - pow4(out_))) / max(pow(gap, pointLights[0].decay), 0.01);
     #endif
+    vSkylit += firelight(world.xyz, normalize(mat3(modelMatrix) * turned * normal)) * 3.1416;
     vSkylit *= tint * (leafy ? 1.25 : 1.0);
     vSunlit = vec3(0.0);
     vShade = vec4(0.5, 0.5, 0.5, shown);

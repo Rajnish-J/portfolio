@@ -13,9 +13,11 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
+import { air } from './air'
 import type { createFaraway } from './faraway'
 import { FLAT_FROM, SOLID_TO } from './faraway'
 import { casting, type Green } from './foliage'
+import { HILL, mix } from './path'
 
 export type Planted = { at: Vector3; yaw: number; size: number; hue: Color }
 export type View = { eye: Vector3; frustum: Frustum; near: number; far: number }
@@ -114,10 +116,13 @@ export function createStand({
     thin(share: number) {
       if (!flat) dress.uniforms.uLast.value = reach = last * share
     },
-    look({ eye, frustum, far }: View) {
+    look({ eye, frustum, near: mist, far }: View) {
       const limit = Math.min(far, flat ? 9999 : reach) + SLACK
       const planes = frustum.planes
-      const to = first(eye.x + limit + widest)
+      const misty = mist + (far - mist) * 0.6
+      // the trees on the palace's hill stand in air of their own, and are seen from anywhere
+      const hill = flat ? HILL[1] : Infinity
+      const to = flat ? n : first(eye.x + limit + widest)
       let k = 0
       for (let i = first(eye.x - limit - widest); i < to; i++) {
         const o = i * 4,
@@ -129,14 +134,18 @@ export function createStand({
           dy = y - eye.y,
           dz = z - eye.z
         const off = Math.sqrt(dx * dx + dy * dy + dz * dz)
-        if (off - r > limit) continue
+        if (off - r > limit && x < hill) continue
         let out = false
         for (let p = 0; p < 4 && !out; p++) {
           const { normal, constant } = planes[p]
           out = normal.x * x + normal.y * y + normal.z * z + constant < -r
         }
         if (out) continue
-        if (flat && off > FLAT_FROM[0] - r) flat.away.add(off, flats!, i * 8)
+        if (flat && off > FLAT_FROM[0] - r) {
+          const { x: haze, y: low, z: high } = air.uPalaceAir.value
+          const faint = x < hill ? off > misty : haze > 0.6 || y < mix(low, high, 0.6)
+          flat.away.add(off, flats!, i * 8, faint)
+        }
         if (off - r > reach) continue
         const one = (picked[k++] ??= { i: 0, off: 0 })
         one.i = i

@@ -28,7 +28,6 @@ import {
 } from 'three'
 import { createBridge } from './bridge'
 import { applyFrame, frameAt } from './camera'
-import { createCastle } from './castle'
 import { createClock } from './clock'
 import { createCreatures } from './creatures'
 import { createDebris } from './debris'
@@ -39,6 +38,7 @@ import { createHelpers } from './helpers'
 import { createKeepsakes } from './keepsakes'
 import { createLandscape } from './landscape'
 import { moodAt } from './moods'
+import { createPalace } from './palace'
 import { palettes, type Palette } from './palette'
 import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
@@ -107,7 +107,8 @@ export async function createJourneyWorld(
   const shared = { time: { value: 0 } }
   const green = foliage(shared.time)
   const landscape = await createLandscape(renderer, green, heavy, pause)
-  const castle = createCastle(shared.time, heavy)
+  const palace = createPalace(shared.time, green, heavy)
+  await pause()
   const ridges = createRidges()
   const gateway = createGateway(green)
   const bridge = createBridge(shared.time)
@@ -125,7 +126,7 @@ export async function createJourneyWorld(
     heavens.dome,
     ridges.group,
     landscape.group,
-    castle.group,
+    palace.group,
     gateway.group,
     bridge.group,
     traveller.root,
@@ -244,7 +245,7 @@ export async function createJourneyWorld(
     robot.step(s, traveller.resting, time, dt)
     bridge.bear(s, traveller.moving, dt)
     gateway.update(time, s)
-    castle.update(time, moment)
+    palace.update(time, moment)
 
     const frame = frameAt(moment, s, narrow, eye)
     applyFrame(camera, eye, frame)
@@ -309,7 +310,10 @@ export async function createJourneyWorld(
       tone.setW(i, rim(x / 22) * rim(y / 5) * rim(z / 16))
     }
     p.needsUpdate = tone.needsUpdate = true
-    if (draw) renderer.render(scene, camera)
+    if (draw) {
+      palace.shade(renderer)
+      renderer.render(scene, camera)
+    }
   }
 
   let frame = 0,
@@ -374,7 +378,7 @@ export async function createJourneyWorld(
       gateway.paint(p)
       bridge.paint(p)
       ridges.paint(p)
-      castle.paint(p, dark)
+      palace.paint(p, dark)
       traveller.paint(p)
       robot.paint(p)
       keepsakes.paint(p)
@@ -413,6 +417,7 @@ export async function createJourneyWorld(
       })
       weather.dispose()
       landscape.dispose()
+      palace.dispose()
       green.shadow.dispose()
       sun.dispose()
       renderer.dispose()

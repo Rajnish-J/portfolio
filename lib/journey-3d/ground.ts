@@ -13,13 +13,13 @@ import {
   RGFormat,
   Vector4,
 } from 'three'
-import { air } from './air'
+import { FIRE_GLSL, air } from './air'
 import type { Palette } from './palette'
-import { PATH_GLSL, ROAD_END, X_START, groundY, xAt } from './path'
+import { CASTLE, PATH_GLSL, X_START, groundY } from './path'
 import { EVEN, surfaces } from './surfaces'
 
 const X0 = X_START,
-  X1 = xAt(ROAD_END) + 78,
+  X1 = CASTLE.x + 84,
   DEPTH = 180
 const WAYSIDE = 52 // metres to either side over which trees shade the ground
 
@@ -71,6 +71,7 @@ const PARS = `
   uniform vec3 uSunHigh;
   vec3 lie; // which way the surface leans, from its photograph
   float puddle;
+  ${FIRE_GLSL}
   ${PATH_GLSL}`
 const COLOUR = `
   vec4 wide = texture2D(uGrain, vLand.xz / 41.0);
@@ -116,6 +117,7 @@ const COLOUR = `
   lie *= 1.0 - puddle;`
 const SHADE = `
   {
+    reflectedLight.directDiffuse += diffuseColor.rgb * firelight(vLand, normalize(vSlope + lie * 0.6));
     vec2 plot = (vLand.xz - uPlot.xy) * uPlot.zw;
     vec2 shade = texture2D(uShade, plot).rg;
     reflectedLight.indirectDiffuse *= (1.0 - 0.5 * shade.r) * (1.0 - 0.6 * shade.g);

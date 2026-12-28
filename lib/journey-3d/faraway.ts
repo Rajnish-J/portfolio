@@ -194,7 +194,7 @@ const VERTEX = `
     vec3 way = world - cameraPosition;
     float away = length(way);
     way /= away;
-    float mist = smoothstep(fogNear, fogFar, away);
+    float mist = mistAt(world, away, fogNear, fogFar);
     vAir = vec4(airAt(fogColor, way), mist);
     vShown = (1.0 - smoothstep(0.72, 0.995, mist)) * smoothstep(uFrom.x, uFrom.y, off);
     vSunWay = vec3(0.0, 1.0, 0.0);
@@ -310,7 +310,7 @@ export function createFaraway(
   const solid = crowd(false),
     faint = crowd(true)
 
-  type Seen = { off: number; from: Float32Array; at: number }
+  type Seen = { off: number; from: Float32Array; at: number; misty: boolean }
   const seen: Seen[] = []
   let n = 0
   return {
@@ -318,21 +318,19 @@ export function createFaraway(
     clear() {
       n = 0
     },
-    /* `from` holds eight numbers for the tree, starting at `at`: stand, then tone. */
-    add(off: number, from: Float32Array, at: number) {
+    /* `misty` for one that is on its way into the mist. `from` holds eight numbers for the tree, starting at `at`: stand, then tone. */
+    add(off: number, from: Float32Array, at: number, misty: boolean) {
       if (n >= most) return
-      const one = (seen[n++] ??= { off: 0, from, at: 0 })
+      const one = (seen[n++] ??= { off: 0, from, at: 0, misty })
       one.off = off
+      one.misty = misty
       one.from = from
       one.at = at
     },
-    show(near: number, far: number) {
+    show() {
       const list = seen.slice(0, n).sort((a, b) => a.off - b.off)
-      const misty = near + (far - near) * 0.6
-      let k = list.findIndex(({ off }) => off > misty)
-      if (k < 0) k = n
-      solid(list.slice(0, k))
-      faint(list.slice(k).reverse())
+      solid(list.filter(({ misty }) => !misty))
+      faint(list.filter(({ misty }) => misty).reverse())
     },
     dispose() {
       colour.dispose()

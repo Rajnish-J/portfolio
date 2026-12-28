@@ -48,8 +48,8 @@ export function roadAt(T: number) {
   return rest + PACE * (t <= ramp ? (t * t) / (2 * ramp) : ramp / 2 + (t - ramp))
 }
 export const ROAD_END = roadAt(TOTAL)
-/* Where the road ended when the land was laid out. The castle was placed, and the jungle planted,
-   by that; the road has since been carried on past it, and neither may move because of it. */
+/* Where the road ended when the land was laid out, and the jungle was planted by that; the road has
+   since been carried on past it, and the trees there may not move because of it. */
 export const FIRST_END = roadAt(58)
 
 /* ---------- plan ---------- */
@@ -70,7 +70,7 @@ export const PATH_GLSL = `float roadZ(float x) { return ${BENDS.map(
 /* Arc length -> x, so a metre walked is a metre covered however the road bends. */
 export const X_START = -40
 const STEP = 0.25,
-  COUNT = 1400
+  COUNT = 1640
 const lengths = new Float64Array(COUNT + 1)
 for (let i = 1; i <= COUNT; i++) {
   const x = X_START + i * STEP
@@ -123,10 +123,11 @@ const PROFILE = [
   [247, 32.6],
   [256, 33.2],
   [268, 35.4],
-  [298, 36.6],
-  // over the brow, where the last shot cannot follow
-  [330, 20],
-  [390, 0],
+  [284, 36.3],
+  // to the foot of the steps, and level from the palace gate on
+  [309.5, 37],
+  [313, 41.4],
+  [600, 41.4],
 ].map(([s, y]) => [paced(s), paced(y)])
 const profileAt = (s: number) => {
   let i = 1
@@ -158,6 +159,13 @@ const X_SUMMIT = xAt(LANDMARKS.summit + 2),
 export const fromRavine = (x: number, z: number) =>
   Math.abs(x - X_BRIDGE - 5 * Math.sin((z - pathZ(x)) * 0.055))
 
+/* The palace: its middle, at the level of its courtyard. It stands on a hill of its own across the
+   end of the road, and faces straight back down it; the gate is `GATE` metres nearer. */
+export const CASTLE = new Vector3(253, 29, 2.6)
+export const GATE = 36
+/* From where to where along x the road's own country gives way to that hill. */
+export const HILL = [198, 212]
+
 export function groundY(x: number, z: number) {
   const off = z - pathZ(x),
     away = Math.abs(off)
@@ -174,8 +182,20 @@ export function groundY(x: number, z: number) {
   const shape =
     -9 * crest * smooth(4, 20, away) +
     flank * (off > 0 ? -15 * smooth(3.5, 19, off) : 8 * smooth(4, 26, -off))
+  const hill = smooth(HILL[0], HILL[1], x)
+  const beside = Math.abs(z - CASTLE.z)
+  // level under the walls, then away on every side but the one he comes by
+  const court = -26 * Math.max(smooth(35, 66, beside), smooth(CASTLE.x + 32, CASTLE.x + 74, x))
+  const outside = smooth(33, 46, Math.max(beside, x - CASTLE.x + 8))
   const ravine = 15 * Math.exp(-Math.pow(fromRavine(x, z) / 5.4, 4))
-  return elevation(x) + along + rough * (hills + 0.03 * Math.min(away, 40)) + shape - ravine
+  const wild = rough * (hills + 0.03 * Math.min(away, 40))
+  return (
+    elevation(x) +
+    along * (1 - hill) +
+    wild * mix(1, outside, hill) +
+    mix(shape, court, hill) -
+    ravine
+  )
 }
 
 /* How far the bridge gives under whoever is on it, and where. Set by bridge.ts each frame. */
@@ -206,7 +226,3 @@ export function roadPoint(s: number, side = 0, out = new Vector3()) {
     pz = pathZ(x) + Math.cos(h) * side
   return out.set(px, walkY(px, pz), pz)
 }
-
-/* The castle stands well off the end of the road and above it: closer all the way, never near. */
-const end = roadPoint(FIRST_END)
-export const CASTLE = new Vector3(end.x + 205, end.y + 9, end.z - 6)
