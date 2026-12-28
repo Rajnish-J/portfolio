@@ -15,6 +15,11 @@ export function JourneyTimeline() {
               <h3>{item.role}</h3>
               <p className="journey-tl-company">{item.company}</p>
               <p className="journey-tl-summary">{item.summary}</p>
+              {item.ai && (
+                <p className="journey-tl-ai">
+                  <b>AI</b> {item.ai.join(' · ')}
+                </p>
+              )}
               {item.details && item.details.length > 0 && (
                 <details className="journey-tl-details">
                   <summary>What I worked on</summary>

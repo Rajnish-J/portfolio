@@ -2883,7 +2883,7 @@ html.lenis body {
 /* Journey scene — the design composition driven by ScrollTrigger. Artwork and typography each live in a 1920x1080 box that is cover-scaled to the viewport, so they stay locked to each other. */
 .journey-scene {
   position: relative;
-  height: 1800vh;
+  height: 2390vh;
   --j-scale: 1;
 }
 .journey-stage {
@@ -2943,6 +2943,15 @@ html.lenis body {
     sans-serif;
   text-wrap: pretty;
 }
+.j-ai {
+  max-width: 560px;
+  margin: 14px 0 0;
+  font:
+    500 17px/1.5 var(--font-poppins),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+}
 .j-card-key {
   font:
     400 42px var(--j-serif),
@@ -2958,7 +2967,7 @@ html.lenis body {
 }
 .j-here {
   display: inline-block;
-  margin-top: 22px;
+  margin: -6px 0 -6px 16px;
   padding: 5px 11px;
   background: transparent;
   border: 1px solid currentColor;
@@ -2984,7 +2993,7 @@ html.lenis body {
 }
 @media (max-width: 800px) {
   .journey-scene {
-    height: 1430vh;
+    height: 1890vh;
   }
   .journey-intro .subpage-hero {
     padding-top: 32px;
@@ -3005,6 +3014,12 @@ html.lenis body {
   }
   .journey-type[data-flow] .j-body {
     font-size: clamp(15px, 3.8vw, 18px);
+  }
+  .journey-type[data-flow] .j-ai {
+    font-size: 14px;
+  }
+  .journey-type[data-flow] .j-here {
+    margin: 10px 0 0;
   }
   .journey-type[data-flow] .j-card-key {
     font-size: 26px;
@@ -3087,6 +3102,16 @@ html.lenis body {
   margin: 0;
   font-size: 15px;
   line-height: 1.6;
+}
+.journey-tl-ai {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.journey-tl-ai b {
+  margin-right: 4px;
+  color: var(--foreground);
 }
 .journey-tl-details {
   margin-top: 12px;

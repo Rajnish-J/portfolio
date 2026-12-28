@@ -23,6 +23,7 @@ import {
   chapterOneLabel,
   chapterTwoLabel,
   continuesCard,
+  hereLabel,
   type Beat as BeatItem,
 } from '@/lib/journey-beats'
 import { warp } from '@/lib/journey-pacing'
@@ -1164,6 +1165,11 @@ function Beat({ T, b, layout, c }: { T: number; b: BeatItem; layout: Layout; c: 
       {b.eyebrow ? (
         <div className="j-eyebrow" style={{ color: c(SUB), marginBottom: flow ? 14 : 22 }}>
           {b.eyebrow}
+          {b.here ? (
+            <mark className="j-here" style={{ color: c(SUB) }}>
+              {hereLabel}
+            </mark>
+          ) : null}
         </div>
       ) : null}
       <div
@@ -1194,10 +1200,10 @@ function Beat({ T, b, layout, c }: { T: number; b: BeatItem; layout: Layout; c: 
           {b.body}
         </div>
       ) : null}
-      {b.here ? (
-        <mark className="j-here" style={{ color: c(SUB) }}>
-          You are here
-        </mark>
+      {b.ai ? (
+        <p className="j-ai" style={{ color: c(SUB) }}>
+          <b style={{ color: c(INK) }}>AI</b> {b.ai.join(' · ')}
+        </p>
       ) : null}
     </div>
   )
@@ -1641,6 +1647,7 @@ export function JourneyScene() {
           return (
             <li key={id}>
               <strong>{s.date}</strong> — {s.role}, {s.company}. {s.summary}
+              {s.ai && ` AI: ${s.ai.join(', ')}.`}
             </li>
           )
         }),
