@@ -315,8 +315,9 @@ export const journey = [
       'Delivered RiskGuard AI, a document-driven underwriting platform that cut review time by roughly 90–98%.',
     ],
     results: [
-      { value: '90–98%', label: 'less underwriting review time, with RiskGuard AI' },
+      { value: '~70%', label: 'less cloud spend, with InfraGenie' },
       { value: '~80%', label: 'faster access approvals, with InfraGenie' },
+      { value: '90–98%', label: 'less review time, with RiskGuard AI' },
     ],
   },
   {
