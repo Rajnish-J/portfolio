@@ -267,7 +267,7 @@ export async function createJourneyWorld(
     /* ---------- light and weather ---------- */
     weather.update(mood, at, eye, time, dt)
     creatures.update(s, at, mood, time, dt)
-    debris.update(at, time, dt)
+    debris.update(at, eye, time, dt)
     // a stroke lights the cloud as well; everything below takes its air from the same colour
     mood.sky.lerp(cloud, weather.flash * 0.4)
     sky.copy(mood.sky)
