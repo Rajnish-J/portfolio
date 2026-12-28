@@ -165,6 +165,33 @@ export function grained(
   })
 }
 
+/* Cloth and leather that have been out in all weathers: faded where they stand proud, and never
+   one colour all over. Laid on as `grained` is, by where on the thing each point of it lies. */
+export function worn(material: Material, amount = 0.3) {
+  patch(material, `worn${amount}`, (shader) => {
+    shader.uniforms.uGrain = surfaces.grain
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;')
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvAt = position;\nvFace = normal;',
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;\nuniform sampler2D uGrain;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        { vec3 sides = abs(normalize(vFace));
+          vec2 on = sides.y > max(sides.x, sides.z) ? vAt.zx : sides.x > sides.z ? vAt.zy : vAt.xy;
+          vec4 old = texture2D(uGrain, on * 1.7);
+          diffuseColor.rgb *= 1.0 + ${amount.toFixed(2)} * (old.a * 1.2 + old.g * 0.8 - 1.0); }`,
+      )
+  })
+}
+
 /* The bridge gives under whoever is on it; walkY() in path.ts bends the footing to match. */
 const load = { value: sag }
 export function sagging(material: Material) {

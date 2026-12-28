@@ -6,36 +6,49 @@
    - Stopping mid-stride finishes the step and settles into a breathing idle.
    - Hands are placed the same way when they have something to hold: pack straps, the bridge's
      ropes, a walking stick, the brow, the robot's back.
-   - Size and clothes come from stages.ts; every length below is for a grown traveller.
+   - The body and the clothes are shaped in figure.ts, and which of them are worn is up to
+     stages.ts; every length below is for a grown traveller.
 
    Model axes: +x forward, +y up, +z the traveller's right. */
 
 import {
   BufferAttribute,
   BufferGeometry,
-  CapsuleGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
   DynamicDrawUsage,
-  ExtrudeGeometry,
   Group,
-  IcosahedronGeometry,
-  LatheGeometry,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
-  Shape,
-  SphereGeometry,
-  TorusGeometry,
   Vector2,
   Vector3,
   type Material,
   type Object3D,
 } from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {
+  bandGeometry,
+  bedrollGeometry,
+  beltGeometry,
+  bootGeometry,
+  coatGeometry,
+  eyesGeometry,
+  hairGeometry,
+  handGeometry,
+  hatGeometry,
+  headGeometry,
+  jacketGeometry,
+  lanternGeometry,
+  limbGeometry,
+  mopGeometry,
+  packGeometry,
+  scarfGeometry,
+  seatGeometry,
+  strapsGeometry,
+} from './figure'
 import type { Palette } from './palette'
 import { track } from './camera'
 import {
@@ -49,6 +62,7 @@ import {
   smooth,
   walkY,
 } from './path'
+import { worn } from './shader'
 import { stageAt } from './stages'
 import { gustAt } from './wind'
 
@@ -67,37 +81,6 @@ const THIGH = 0.43,
 const HEEL = new Vector2(-0.075, -ANKLE),
   BALL = new Vector2(0.105, -ANKLE)
 const SOFT = 34 // how sharply the shorter leg takes the hips from the longer; higher is sharper
-
-/* A smooth limb hanging from its joint: radii listed from the top down. */
-function limb(length: number, radii: number[]) {
-  const pts: Vector2[] = [new Vector2(0.0001, radii[0] * 0.9)]
-  pts.push(new Vector2(radii[0] * 0.72, radii[0] * 0.66))
-  radii.forEach((r, i) => pts.push(new Vector2(r, (-length * i) / (radii.length - 1))))
-  const last = radii[radii.length - 1]
-  pts.push(new Vector2(last * 0.7, -length - last * 0.68), new Vector2(0.0001, -length - last))
-  return new LatheGeometry(pts.reverse(), 14)
-}
-
-function bootGeometry() {
-  const s = new Shape()
-  s.moveTo(-0.075, -ANKLE)
-  s.lineTo(0.15, -ANKLE)
-  s.quadraticCurveTo(0.185, -ANKLE, 0.182, -0.055)
-  s.quadraticCurveTo(0.165, -0.02, 0.1, -0.008)
-  s.quadraticCurveTo(0.055, 0.01, 0.052, 0.09)
-  s.lineTo(-0.062, 0.09)
-  s.quadraticCurveTo(-0.085, -0.02, -0.075, -ANKLE)
-  const g = new ExtrudeGeometry(s, {
-    depth: 0.05,
-    bevelEnabled: true,
-    bevelSize: 0.012,
-    bevelThickness: 0.018,
-    bevelSegments: 3,
-    curveSegments: 6,
-  })
-  g.translate(0, 0.006, -0.025)
-  return g
-}
 
 type Foot = {
   side: 1 | -1
@@ -126,19 +109,23 @@ const PITCH = [
 
 export function createTraveller() {
   const root = new Group()
+  const dyed = () => new MeshLambertMaterial({ vertexColors: true })
   const mat = {
-    shirt: new MeshLambertMaterial(),
-    hat: new MeshLambertMaterial(),
-    trousers: new MeshLambertMaterial(),
-    shin: new MeshLambertMaterial(), // bare below a schoolchild's shorts
+    shirt: dyed(),
+    hat: dyed(),
+    trousers: dyed(),
+    shin: dyed(), // bare below a schoolchild's shorts
     timber: new MeshLambertMaterial(),
     glass: new MeshBasicMaterial(),
-    boots: new MeshLambertMaterial(),
-    pack: new MeshLambertMaterial(),
-    skin: new MeshLambertMaterial(),
-    hair: new MeshLambertMaterial({ flatShading: true }),
-    warm: new MeshLambertMaterial({ side: DoubleSide }),
+    boots: dyed(),
+    pack: dyed(),
+    skin: dyed(),
+    hair: dyed(),
+    white: dyed(), // of the eyes
+    warm: new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }),
   }
+  for (const cloth of [mat.shirt, mat.trousers, mat.shin]) worn(cloth, 0.16)
+  for (const hide of [mat.pack, mat.hat, mat.boots]) worn(hide, 0.28)
   const add = (
     parent: Object3D,
     geometry: BufferGeometry,
@@ -161,135 +148,45 @@ export function createTraveller() {
   root.add(pelvis)
   pelvis.add(spine)
   spine.position.y = 0.06
+  add(spine, coatGeometry(), mat.shirt)
+  add(pelvis, seatGeometry(), mat.trousers)
+  add(spine, scarfGeometry(), mat.warm)
+  // what turns the shirt into a field jacket
+  const jacket = new Group()
+  spine.add(jacket)
+  add(jacket, jacketGeometry(), mat.shirt)
+  add(jacket, beltGeometry(), mat.boots)
 
-  // the coat is one lathed form, flattened front to back, flaring to a hem over the hips
-  const coat = new LatheGeometry(
-    [
-      [0.0001, -0.125],
-      [0.18, -0.125],
-      [0.186, -0.105],
-      [0.168, 0],
-      [0.146, 0.1],
-      [0.158, 0.22],
-      [0.176, 0.34],
-      [0.168, 0.41],
-      [0.115, 0.468],
-      [0.06, 0.492],
-      [0.0001, 0.5],
-    ].map(([r, y]) => new Vector2(r, y)),
-    22,
-  )
-  coat.scale(0.8, 1, 1.04)
-  add(spine, coat, mat.shirt)
-  add(pelvis, new SphereGeometry(0.135, 16, 10).scale(0.8, 0.75, 1.05), mat.trousers, 0, 0, 0)
-
-  // collar and scarf
-  const wrap = add(spine, new TorusGeometry(0.074, 0.036, 10, 20), mat.warm, 0.008, 0.495, 0)
-  wrap.rotation.set(Math.PI / 2, 0.16, 0)
-  const wrap2 = add(spine, new TorusGeometry(0.066, 0.03, 10, 20), mat.warm, 0.014, 0.53, 0)
-  wrap2.rotation.set(Math.PI / 2, -0.12, 0)
-
-  // pack: body, lid, pocket, bedroll, straps
   const pack = new Group()
   pack.position.set(-0.19, 0.24, 0)
   spine.add(pack)
-  add(pack, new RoundedBoxGeometry(0.16, 0.37, 0.27, 3, 0.05), mat.pack)
-  add(pack, new RoundedBoxGeometry(0.185, 0.1, 0.285, 3, 0.04), mat.pack, -0.004, 0.17, 0)
-  add(pack, new RoundedBoxGeometry(0.07, 0.17, 0.19, 3, 0.03), mat.pack, -0.095, -0.06, 0)
-  const bedroll = add(
-    pack,
-    new CapsuleGeometry(0.058, 0.25, 5, 12).rotateX(Math.PI / 2),
-    mat.hat,
-    0,
-    0.265,
-    0,
-  )
+  add(pack, packGeometry(), mat.pack)
+  add(spine, strapsGeometry(), mat.pack)
+  const bedroll = add(pack, bedrollGeometry(), mat.hat, 0, 0.28, 0)
   // a lantern slung from the pack, swinging with the walk
   const lantern = new Group()
-  lantern.position.set(-0.06, 0.02, 0.17)
+  lantern.position.set(-0.06, 0.02, 0.2)
   pack.add(lantern)
-  add(lantern, new TorusGeometry(0.036, 0.005, 6, 14, Math.PI), mat.boots, 0, -0.03, 0)
-  add(lantern, new CylinderGeometry(0.022, 0.044, 0.03, 10), mat.boots, 0, -0.045, 0)
-  add(lantern, new CylinderGeometry(0.034, 0.034, 0.085, 10), mat.glass, 0, -0.1, 0)
-  add(lantern, new CylinderGeometry(0.044, 0.046, 0.022, 10), mat.boots, 0, -0.152, 0)
-  for (const z of [-0.1, 0.1]) {
-    const strap = add(spine, new TorusGeometry(0.135, 0.016, 6, 16, Math.PI), mat.pack, 0, 0.3, z)
-    strap.scale.set(0.98, 1.22, 1.3)
-  }
+  add(lantern, lanternGeometry(), mat.boots)
+  add(lantern, new CylinderGeometry(0.031, 0.031, 0.08, 12), mat.glass, 0, -0.1, 0)
 
   // head
   neck.position.set(0.012, 0.49, 0)
   spine.add(neck)
-  add(neck, new CapsuleGeometry(0.042, 0.08, 4, 10), mat.skin, 0, 0.03, 0)
   const head = new Group()
   head.position.y = 0.085
   neck.add(head)
-  add(head, new SphereGeometry(0.112, 20, 16).scale(0.98, 1.12, 0.88), mat.skin, 0.012, 0.1, 0)
-  add(head, new SphereGeometry(0.017, 8, 6).scale(1.2, 1, 0.8), mat.skin, 0.124, 0.088, 0)
-  for (const z of [-1, 1])
-    add(head, new SphereGeometry(0.024, 8, 6).scale(1, 1.3, 0.5), mat.skin, 0.0, 0.09, z * 0.1)
-  for (const z of [-0.038, 0.038])
-    add(head, new SphereGeometry(0.0125, 8, 6).scale(0.6, 1.25, 1), mat.hair, 0.114, 0.118, z)
-  // hair: overlapping tufts, swept back off the forehead
-  const tufts: [number, number, number, number][] = [
-    [-0.02, 0.15, 0, 0.108],
-    [-0.065, 0.14, 0.03, 0.088],
-    [-0.065, 0.13, -0.035, 0.086],
-    [-0.07, 0.075, 0, 0.07],
-    [-0.01, 0.155, 0.066, 0.052],
-    [-0.01, 0.155, -0.066, 0.052],
-  ]
-  for (const [x, y, z, r] of tufts) add(head, new IcosahedronGeometry(r, 1), mat.hair, x, y, z)
-  // what the hat will flatten
-  const mop = new Group()
-  head.add(mop)
-  for (const [x, y, z, r] of [
-    [0.06, 0.165, 0.035, 0.055],
-    [0.062, 0.16, -0.035, 0.052],
-    [0.05, 0.195, 0.035, 0.07],
-    [0.055, 0.19, -0.035, 0.066],
-    [0, 0.215, 0.02, 0.078],
-    [-0.05, 0.2, -0.02, 0.07],
-  ])
-    add(mop, new IcosahedronGeometry(r, 1), mat.hair, x, y, z)
-  // wide-brimmed hat, tipped back a little, with a band to match the scarf
+  add(head, headGeometry(), mat.skin)
+  add(head, eyesGeometry(), mat.white)
+  add(head, hairGeometry(), mat.hair)
+  const mop = add(head, mopGeometry(), mat.hair) // what the hat will flatten
+  // tipped back a little, with a band to match the scarf
   const hat = new Group()
   hat.position.set(-0.012, 0.185, 0)
   hat.rotation.z = 0.1
   head.add(hat)
-  const brim = new LatheGeometry(
-    [
-      [0.1, 0.014],
-      [0.16, -0.002],
-      [0.215, 0.006],
-      [0.232, 0.02],
-      [0.215, 0.022],
-      [0.16, 0.014],
-      [0.1, 0.03],
-    ].map(([r, y]) => new Vector2(r, y)),
-    28,
-  )
-  add(hat, brim.scale(1.08, 1, 0.94), mat.hat)
-  const crown = new LatheGeometry(
-    [
-      [0.128, 0],
-      [0.126, 0.05],
-      [0.112, 0.115],
-      [0.084, 0.142],
-      [0.04, 0.132],
-      [0.0001, 0.128],
-    ].map(([r, y]) => new Vector2(r, y)),
-    22,
-  )
-  add(hat, crown.scale(1.06, 1, 0.92), mat.hat)
-  add(
-    hat,
-    new CylinderGeometry(0.128, 0.13, 0.028, 22, 1, true).scale(1.07, 1, 0.93),
-    mat.warm,
-    0,
-    0.026,
-    0,
-  )
+  add(hat, hatGeometry(), mat.hat)
+  add(hat, bandGeometry(), mat.warm)
 
   /* ---------- limbs ---------- */
   const arms = ([1, -1] as const).map((side) => {
@@ -299,15 +196,50 @@ export function createTraveller() {
     elbow.position.y = -UPPER_ARM
     spine.add(shoulder)
     shoulder.add(elbow)
-    add(shoulder, limb(UPPER_ARM, [0.066, 0.06, 0.052]), mat.shirt)
-    add(elbow, limb(FOREARM, [0.052, 0.05, 0.046]), mat.shirt)
-    add(elbow, new SphereGeometry(0.041, 10, 8).scale(0.9, 1.35, 0.7), mat.skin, 0, -0.3, 0)
+    add(
+      shoulder,
+      limbGeometry(UPPER_ARM, [0.062, 0.061, 0.055], (t) => 0.0035 + 0.005 * smooth(0.5, 1, t), {
+        seed: side * 2 + 3,
+      }),
+      mat.shirt,
+    )
+    add(
+      elbow,
+      limbGeometry(
+        FOREARM - 0.018,
+        [0.055, 0.053, 0.043],
+        (t) => 0.006 * (1 - smooth(0.1, 0.8, t)),
+        {
+          seed: side * 3 + 5,
+          hem: 0.14,
+        },
+      ),
+      mat.shirt,
+    )
+    add(elbow, handGeometry(side), mat.skin)
     return { side, shoulder, elbow }
   })
   const legs = ([1, -1] as const).map((side) => {
-    const thigh = add(root, limb(THIGH, [0.092, 0.083, 0.066]), mat.trousers)
-    const shin = add(root, limb(SHIN, [0.066, 0.063, 0.05]), mat.shin)
-    const boot = add(root, bootGeometry(), mat.boots)
+    const thigh = add(
+      root,
+      limbGeometry(THIGH, [0.08, 0.09, 0.083, 0.074], (t) => 0.004 + 0.005 * smooth(0.55, 1, t), {
+        seed: side + 7,
+      }),
+      mat.trousers,
+    )
+    const shin = add(
+      root,
+      limbGeometry(
+        SHIN,
+        [0.074, 0.073, 0.071, 0.067, 0.062, 0.043, 0.038],
+        (t) =>
+          0.005 * (1 - smooth(0, 0.3, t)) +
+          0.006 * smooth(0.5, 0.7, t) * (1 - smooth(0.74, 0.85, t)),
+        { seed: side * 2 + 9 },
+      ),
+      mat.shin,
+    )
+    const boot = add(root, bootGeometry(ANKLE), mat.boots)
     return { side, thigh, shin, boot }
   })
 
@@ -321,10 +253,13 @@ export function createTraveller() {
     LINK = 0.062
   const chain = Array.from({ length: LINKS }, () => ({ now: new Vector3(), was: new Vector3() }))
   const ribbon = new BufferGeometry()
-  const ribbonPos = new BufferAttribute(new Float32Array(LINKS * 6), 3).setUsage(DynamicDrawUsage)
+  const FINE = 4, // drawn in this many pieces for every link that is worked out
+    ROWS = (LINKS - 1) * FINE + 1
+  const ribbonPos = new BufferAttribute(new Float32Array(ROWS * 6), 3).setUsage(DynamicDrawUsage)
   ribbon.setAttribute('position', ribbonPos)
+  ribbon.setAttribute('color', new BufferAttribute(new Float32Array(ROWS * 6).fill(1), 3))
   ribbon.setIndex(
-    Array.from({ length: LINKS - 1 }, (_, i) => {
+    Array.from({ length: ROWS - 1 }, (_, i) => {
       const a = i * 2
       return [a, a + 1, a + 2, a + 1, a + 3, a + 2]
     }).flat(),
@@ -444,6 +379,7 @@ export function createTraveller() {
     show(mop, 1 - stage.hat)
     show(bedroll, stage.bedroll)
     show(lantern, stage.lantern)
+    show(jacket, stage.grown)
     show(stick, stage.stick)
     const load = mix(0.84, 1, stage.bedroll)
     pack.scale.set(load, load, load)
@@ -674,7 +610,8 @@ export function createTraveller() {
       lay(thigh, hip, knee, front)
       lay(shin, knee, foot, front)
       thigh.scale.set(size, leg / LEG, size)
-      shin.scale.set(size, leg / LEG, size)
+      const calf = size * mix(0.74, 1, stage.trousers) // or the cloth over it
+      shin.scale.set(calf, leg / LEG, calf)
       boot.scale.setScalar(size)
       boot.position.copy(foot)
       boot.rotation.set(0, yaw - side * 0.09, f.pitch + f.slope, 'YXZ')
@@ -766,6 +703,7 @@ export function createTraveller() {
 
   const anchor = new Vector3(),
     body = new Vector3(),
+    along = new Vector3(),
     across = new Vector3()
   function flutter(t: number, dt: number) {
     spine.localToWorld(anchor.set(-0.045, 0.5, 0.075))
@@ -801,16 +739,47 @@ export function createTraveller() {
         if (gap < 0.27 * size) b.addScaledVector(tmp, (0.27 * size - gap) / gap)
       }
     }
-    for (let i = 0; i < LINKS; i++) {
-      const a = chain[Math.max(0, i - 1)].now,
-        b = chain[Math.min(LINKS - 1, i + 1)].now
-      tmp.subVectors(b, a).normalize()
+    const link = (i: number) => chain[Math.max(0, Math.min(LINKS - 1, i))].now
+    for (let row = 0; row < ROWS; row++) {
+      const i = Math.min(LINKS - 2, Math.floor(row / FINE)),
+        u = row / FINE - i
+      const a = link(i - 1),
+        b = link(i),
+        c = link(i + 1),
+        d = link(i + 2)
+      // through every link, without a corner at any of them
+      const w0 = u * (-0.5 + u * (1 - 0.5 * u)),
+        w1 = 1 + u * u * (1.5 * u - 2.5),
+        w2 = u * (0.5 + u * (2 - 1.5 * u)),
+        w3 = u * u * (0.5 * u - 0.5)
+      along.set(0, 0, 0)
+      along
+        .addScaledVector(a, w0)
+        .addScaledVector(b, w1)
+        .addScaledVector(c, w2)
+        .addScaledVector(d, w3)
+      tmp.subVectors(c, b).multiplyScalar(2).add(c).sub(a).normalize()
       across.set(0, 1, 0).addScaledVector(tmp, -tmp.y)
       if (across.lengthSq() < 0.05) across.copy(right)
-      across.normalize().multiplyScalar(mix(0.034, 0.052, i / LINKS))
-      const c = chain[i].now
-      ribbonPos.setXYZ(i * 2, c.x + across.x, c.y + across.y, c.z + across.z)
-      ribbonPos.setXYZ(i * 2 + 1, c.x - across.x, c.y - across.y, c.z - across.z)
+      const far = row / ROWS
+      across.normalize().multiplyScalar(mix(0.03, 0.052, smooth(0, 0.35, far)))
+      // rippling across as well as along
+      tmp
+        .cross(across)
+        .normalize()
+        .multiplyScalar(0.012 * far * Math.sin(far * 16 - t * 6))
+      ribbonPos.setXYZ(
+        row * 2,
+        along.x + across.x + tmp.x,
+        along.y + across.y + tmp.y,
+        along.z + across.z + tmp.z,
+      )
+      ribbonPos.setXYZ(
+        row * 2 + 1,
+        along.x - across.x - tmp.x,
+        along.y - across.y - tmp.y,
+        along.z - across.z - tmp.z,
+      )
     }
     ribbonPos.needsUpdate = true
     ribbon.computeVertexNormals()
@@ -860,6 +829,7 @@ export function createTraveller() {
       mat.pack.color.set(p.pack)
       mat.skin.color.set(p.skin)
       mat.hair.color.set(p.hair)
+      mat.white.color.set(p.uniform)
       mat.warm.color.set(p.warm)
     },
   }
