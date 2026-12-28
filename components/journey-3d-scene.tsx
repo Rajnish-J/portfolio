@@ -7,7 +7,7 @@
    Text is ordinary HTML and is there from the first paint; three.js loads after it, and the
    original 2D scene stands in wherever WebGL or motion is unavailable. */
 
-import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -18,8 +18,10 @@ import {
   chapterOneLabel,
   chapterTwoLabel,
   continuesCard,
+  hereLabel,
   invitation,
   type Beat,
+  type Emblem,
 } from '@/lib/journey-beats'
 import { jumpTo } from '@/components/journey-smooth-scroll'
 import { CUES, TOTAL } from '@/lib/journey-motion'
@@ -61,9 +63,18 @@ function supportsWebGL() {
 
 type Stop = Partial<Beat> & { sign: string; title: string[]; rows?: [string, string][] }
 
+/* What is mounted over a milestone's name, struck from one sheet of brass. */
+const EMBLEMS: Record<Emblem, string> = {
+  star: 'M20 4l4.7 10.2 11.1 1.3-8.2 7.6 2.2 11L20 28.6l-9.8 5.5 2.2-11-8.2-7.6 11.1-1.3z',
+  book: 'M19 10.5C15 7.6 9.6 7 4 7.8v22.6c5.6-.8 11-.2 15 2.7zM21 10.5c4-2.900 9.400-3.500 15-2.700v22.600c-5.600-.8-11-.2-15 2.700z',
+  banner: 'M8 4h2.600v32H8zM12 6h21l-5.200 6.500L33 19H12zM12 22h13l-3.600 4.500L25 31H12z',
+  badge:
+    'M20 3l4.300 3.100 5.300-.1 1.500 5.100 4.400 3-1.800 5 1.800 5-4.400 3-.5 1.700L34 37l-5.300-1.400L25 39l-3.400-7.900L20 32l-1.600-.9L15 39l-3.700-3.400L6 37l3.400-8.200-.5-1.700-4.400-3 1.800-5-1.800-5 4.400-3L10.400 6l5.300.1zM20 12a7 7 0 100 14 7 7 0 000-14z',
+}
+
 /* The one board, hung at every stop with something new painted on it. */
 function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<HTMLElement> }) {
-  const { sign, title, eyebrow, role, body, rows, here, side } = stop
+  const { sign, title, eyebrow, role, body, rows, ai, emblem, here, side } = stop
   const [when, ...where] = eyebrow?.split(' · ') ?? []
   return (
     <article
@@ -76,12 +87,17 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
       <div className="j3d-hang">
         <p className="j3d-plank j3d-sign">{sign}</p>
         <div className="j3d-plank j3d-head">
+          {emblem && (
+            <svg className="j3d-emblem" viewBox="0 0 40 40" aria-hidden="true">
+              <path d={EMBLEMS[emblem]} fillRule="evenodd" />
+            </svg>
+          )}
           <h2 ref={heading as Ref<HTMLHeadingElement>} tabIndex={heading ? -1 : undefined}>
             {title.join(' ')}
           </h2>
           {role && (
             <p>
-              {role} {here && <mark>You are here</mark>}
+              {role} {here && <mark>{hereLabel}</mark>}
             </p>
           )}
         </div>
@@ -93,7 +109,7 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
               </p>
             )}
             {/* where there are results they show the same work in fewer words */}
-            {body && <p className={rows && role ? 'sr-only' : undefined}>{body}</p>}
+            {body && <p className={rows && (role || emblem) ? 'sr-only' : undefined}>{body}</p>}
             {rows && (
               <dl>
                 {rows.map(([name, text]) => (
@@ -103,6 +119,20 @@ function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<
                   </div>
                 ))}
               </dl>
+            )}
+            {ai && (
+              <p className="j3d-ai">
+                <b>AI</b>{' '}
+                {ai.map((item, i) => (
+                  <Fragment key={item}>
+                    {/* broken between names, never inside one or before its dot */}
+                    <span>
+                      {item}
+                      {i < ai.length - 1 && ' ·'}
+                    </span>{' '}
+                  </Fragment>
+                ))}
+              </p>
             )}
           </div>
         )}

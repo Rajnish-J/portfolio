@@ -3119,7 +3119,7 @@ html.lenis body {
 }
 .j3d-scene {
   position: relative;
-  height: 2600vh;
+  height: 3460vh;
 }
 .j3d-stage {
   position: sticky;
@@ -3258,6 +3258,14 @@ html.lenis body {
   text-transform: uppercase;
   color: #ffd88f;
 }
+.j3d-emblem {
+  display: block;
+  width: 2.7em;
+  height: 2.7em;
+  margin: 0.1em auto 0.35em;
+  fill: #ffd88f;
+  filter: drop-shadow(0 1px 0 #7d4f16) drop-shadow(0 2px 2px rgb(24 10 0 / 80%));
+}
 .j3d-head h2 {
   margin: 0;
   font:
@@ -3329,6 +3337,24 @@ html.lenis body {
 .j3d-facts dd {
   margin: 0;
   line-height: 1.35;
+}
+/* the tools of a job, cut in below a scored line */
+.j3d-facts .j3d-ai {
+  margin-top: 0.55em;
+  padding-top: 0.5em;
+  border-top: 1px solid rgb(255 216 143 / 34%);
+  font-size: 0.94em;
+}
+.j3d-ai span {
+  white-space: nowrap;
+}
+.j3d-ai b {
+  margin-right: 0.35em;
+  font:
+    800 1.1em/1.2 var(--j-carved),
+    Georgia,
+    serif;
+  color: #ffd88f;
 }
 .dark .j3d-hang {
   filter: brightness(0.84) drop-shadow(0 0.7em 0.7em rgb(0 6 12 / 55%));
@@ -3439,7 +3465,7 @@ html.lenis body {
 }
 @media (max-width: 800px) {
   .j3d-scene {
-    height: 2060vh;
+    height: 2735vh;
   }
   .j3d-board,
   .j3d-board[data-side='right'] {
