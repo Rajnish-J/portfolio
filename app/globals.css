@@ -41,8 +41,9 @@
   --color-muted: var(--muted);
   --color-border: var(--line);
   --color-primary: var(--ink);
-  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  /* Poppins site-wide (loaded in app/layout.tsx); .journey-page restores the old stacks. */
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -594,7 +595,7 @@ h2 {
 }
 .hero h1 em,
 h2 em {
-  font-family: Georgia, serif;
+  font-family: var(--font-sans);
   font-weight: 400;
 }
 .hero-lede {
@@ -1192,7 +1193,7 @@ h2 em {
   margin: 0;
 }
 .subpage-hero h1 em {
-  font-family: Georgia, serif;
+  font-family: var(--font-sans);
   font-weight: 400;
 }
 .subpage-lede {
@@ -2894,6 +2895,16 @@ html.lenis body {
   isolation: isolate;
   contain: paint;
   background: var(--stage);
+}
+/* Journey keeps its own type: undo the site-wide Poppins inside its <main>. font-family is
+   re-declared because body's font is inherited as a computed value, not re-resolved here. */
+.journey-page {
+  --font-sans: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  font-family: var(--font-sans);
+}
+.journey-page .subpage-hero h1 em {
+  font-family: Georgia, serif;
 }
 .journey-canvas,
 .journey-type {

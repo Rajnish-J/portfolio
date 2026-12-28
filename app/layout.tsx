@@ -1,11 +1,27 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import localFont from 'next/font/local'
 import { ThemeBootstrap } from '@/components/theme-bootstrap'
 import { HelloBootstrap } from '@/components/hello-bootstrap'
 import { HelloIntro } from '@/components/hello-intro'
 import { ScrollToTop } from '@/components/scroll-to-top'
 import { GlyphMatrix } from '@/components/glyph-matrix'
 import './globals.css'
+
+// Self-hosted (latin subset) to avoid Turbopack's next/font/google failures. Exposed as
+// --font-poppins; globals.css points --font-sans/--font-mono at it (except on /journey).
+const poppins = localFont({
+  src: [
+    { path: './fonts/poppins-400.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/poppins-400-italic.woff2', weight: '400', style: 'italic' },
+    { path: './fonts/poppins-500.woff2', weight: '500', style: 'normal' },
+    { path: './fonts/poppins-600.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/poppins-700.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/poppins-900.woff2', weight: '900', style: 'normal' },
+  ],
+  variable: '--font-poppins',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   title: 'Rajnish J',
@@ -45,7 +61,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className="bg-background" suppressHydrationWarning>
+    <html lang="en" className={`bg-background ${poppins.variable}`} suppressHydrationWarning>
       <body className="antialiased">
         <ThemeBootstrap />
         <HelloBootstrap />
