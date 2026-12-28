@@ -32,8 +32,8 @@ const ROUTE = [
   [28, 14, 1.3, 1, 0, 12.5, 43, 1, 20, 135],
   [31.4, 13.5, 2, 1.3, -2, 12, 43, 1, 20, 140],
   // the journey continues — drift round while they rest
-  [33.4, 12, 6.4, 2.8, -11, 6, 43, 1, 20, 140],
-  [35.8, 11, 6.2, 3, -11, 4.5, 43, 1, 18, 130],
+  [33.4, 15, 6.4, 3, -11, 2.5, 44, 1, 20, 140],
+  [35.8, 13.5, 6.2, 3.2, -11, 1.5, 44, 1, 18, 130],
   // the path did not end — down off the summit
   [38.6, 8.4, 6, 3, -14, -1, 44, 1, 15, 105],
   [39.9, 6, 10, 5.4, -33, -8, 43, 1, 14, 100],
@@ -119,13 +119,20 @@ export function applyFrame(camera: PerspectiveCamera, eye: Vector3, f: ReturnTyp
   camera.updateProjectionMatrix()
 }
 
-/* Every line the lens looks down to the traveller, so nothing gets planted across one. */
+/* Every line of sight that matters — lens to traveller, and lens to castle wherever a shot is
+   built around it — so nothing gets planted across one. `thin` is how close a trunk may stand. */
 export function sightLines(narrow: number) {
-  const lines: { eye: Vector3; walker: Vector3 }[] = []
+  const lines: { from: Vector3; to: Vector3; thin: number }[] = []
   for (let T = 0; T <= 58; T += 0.25) {
-    const eye = new Vector3()
-    frameAt(T, roadAt(T), narrow, eye)
-    lines.push({ eye, walker: roadPoint(roadAt(T)) })
+    const from = new Vector3()
+    frameAt(T, roadAt(T), narrow, from)
+    const walker = roadPoint(roadAt(T))
+    walker.y += 1
+    lines.push({ from, to: walker, thin: 1 })
+    if (T % 0.5 || T < 4.5 || shot.seek < 0.95) continue
+    const keep = CASTLE.clone()
+    keep.y += 72
+    lines.push({ from, to: from.clone().lerp(keep, 0.4), thin: 3 })
   }
   return lines
 }

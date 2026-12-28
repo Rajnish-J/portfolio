@@ -3102,8 +3102,14 @@ html.lenis body {
   gap: 6px;
 }
 
-/* Journey in 3D (app/journey/sample). The stage colour matches the scene's sky, so the canvas
-   can fade in over it without an edge. */
+/* Journey in 3D (app/journey/sample). --j3d-sky is the jungle mist, and must match `sky` in
+   lib/journey-3d/palette.ts so the canvas and the text's own mist meet without an edge. */
+.j3d-page {
+  --j3d-sky: #dce6cc;
+}
+.dark .j3d-page {
+  --j3d-sky: #0f1d1a;
+}
 .j3d-page > header {
   position: absolute;
   inset: 0 0 auto;
@@ -3118,7 +3124,7 @@ html.lenis body {
   top: 0;
   height: 100dvh;
   overflow: hidden;
-  background: var(--stage);
+  background: var(--j3d-sky);
 }
 .j3d-canvas {
   position: absolute;
@@ -3143,25 +3149,25 @@ html.lenis body {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(66% 74% at 8% 6%, var(--stage) 44%, transparent);
+  background: radial-gradient(66% 74% at 8% 6%, var(--j3d-sky) 44%, transparent);
 }
 .j3d-beat[data-place='right'] {
-  background: radial-gradient(66% 74% at 92% 6%, var(--stage) 44%, transparent);
+  background: radial-gradient(66% 74% at 92% 6%, var(--j3d-sky) 44%, transparent);
 }
 .j3d-beat[data-place='center'] {
-  background: radial-gradient(60% 50% at 50% 8%, var(--stage) 40%, transparent);
+  background: radial-gradient(60% 50% at 50% 8%, var(--j3d-sky) 40%, transparent);
 }
 .j3d-beat[data-place='card'] {
   background:
-    radial-gradient(66% 74% at 8% 6%, var(--stage) 44%, transparent),
-    linear-gradient(transparent 62%, var(--stage) 86%);
+    radial-gradient(66% 74% at 8% 6%, var(--j3d-sky) 44%, transparent),
+    linear-gradient(transparent 66%, var(--j3d-sky) 82%);
 }
 /* the site header sits over the first beat */
 .j3d-type::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(var(--stage) 4%, transparent 22%);
+  background: linear-gradient(var(--j3d-sky) 4%, transparent 22%);
 }
 .j3d-words {
   position: absolute;
@@ -3212,7 +3218,7 @@ html.lenis body {
 .j3d-aims {
   position: absolute;
   right: clamp(22px, 6.8vw, 132px);
-  bottom: clamp(70px, 11vh, 120px);
+  bottom: clamp(36px, 6vh, 72px);
   left: clamp(22px, 6.8vw, 132px);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -3239,7 +3245,10 @@ html.lenis body {
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: #fbfaf0; /* over the undergrowth in both themes, so it does not follow --muted */
+  text-shadow:
+    0 0 3px rgb(16 28 14 / 85%),
+    0 0 14px rgb(16 28 14 / 75%);
   opacity: 0;
 }
 @media (max-width: 800px) {
@@ -3249,12 +3258,12 @@ html.lenis body {
   .j3d-beat,
   .j3d-beat[data-place='right'],
   .j3d-beat[data-place='center'] {
-    background: linear-gradient(var(--stage) 37%, transparent 53%);
+    background: linear-gradient(var(--j3d-sky) 37%, transparent 53%);
   }
   .j3d-beat[data-place='card'] {
     background:
-      linear-gradient(var(--stage) 30%, transparent 44%),
-      linear-gradient(transparent 56%, var(--stage) 70%);
+      linear-gradient(var(--j3d-sky) 30%, transparent 44%),
+      linear-gradient(transparent 56%, var(--j3d-sky) 70%);
   }
   .j3d-words,
   .j3d-beat[data-place='right'] .j3d-words,

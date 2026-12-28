@@ -11,6 +11,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   CapsuleGeometry,
+  CylinderGeometry,
   DoubleSide,
   DynamicDrawUsage,
   ExtrudeGeometry,
@@ -115,7 +116,8 @@ const SWING_PITCH: [number, number][] = [
 export function createTraveller() {
   const root = new Group()
   const mat = {
-    coat: new MeshLambertMaterial(),
+    shirt: new MeshLambertMaterial(),
+    hat: new MeshLambertMaterial(),
     trousers: new MeshLambertMaterial(),
     boots: new MeshLambertMaterial(),
     pack: new MeshLambertMaterial(),
@@ -164,7 +166,7 @@ export function createTraveller() {
     22,
   )
   coat.scale(0.8, 1, 1.04)
-  add(spine, coat, mat.coat)
+  add(spine, coat, mat.shirt)
   add(pelvis, new SphereGeometry(0.135, 16, 10).scale(0.8, 0.75, 1.05), mat.trousers, 0, 0, 0)
 
   // collar and scarf
@@ -180,7 +182,7 @@ export function createTraveller() {
   add(pack, new RoundedBoxGeometry(0.16, 0.37, 0.27, 3, 0.05), mat.pack)
   add(pack, new RoundedBoxGeometry(0.185, 0.1, 0.285, 3, 0.04), mat.pack, -0.004, 0.17, 0)
   add(pack, new RoundedBoxGeometry(0.07, 0.17, 0.19, 3, 0.03), mat.pack, -0.095, -0.06, 0)
-  add(pack, new CapsuleGeometry(0.058, 0.25, 5, 12).rotateX(Math.PI / 2), mat.coat, 0, 0.265, 0)
+  add(pack, new CapsuleGeometry(0.058, 0.25, 5, 12).rotateX(Math.PI / 2), mat.shirt, 0, 0.265, 0)
   for (const z of [-0.1, 0.1]) {
     const strap = add(spine, new TorusGeometry(0.135, 0.016, 6, 16, Math.PI), mat.pack, 0, 0.3, z)
     strap.scale.set(0.98, 1.22, 1.3)
@@ -199,10 +201,9 @@ export function createTraveller() {
     add(head, new SphereGeometry(0.024, 8, 6).scale(1, 1.3, 0.5), mat.skin, 0.0, 0.09, z * 0.1)
   // hair: overlapping tufts, swept back off the forehead
   const tufts: [number, number, number, number][] = [
-    [-0.02, 0.17, 0, 0.108],
-    [0.05, 0.195, 0.035, 0.07],
-    [0.055, 0.19, -0.035, 0.066],
-    [0.0, 0.215, 0.02, 0.078],
+    [-0.02, 0.15, 0, 0.108],
+    [0.06, 0.165, 0.035, 0.055],
+    [0.062, 0.16, -0.035, 0.052],
     [-0.065, 0.14, 0.03, 0.088],
     [-0.065, 0.13, -0.035, 0.086],
     [-0.07, 0.075, 0, 0.07],
@@ -210,6 +211,44 @@ export function createTraveller() {
     [-0.01, 0.155, -0.066, 0.052],
   ]
   for (const [x, y, z, r] of tufts) add(head, new IcosahedronGeometry(r, 1), mat.hair, x, y, z)
+  // wide-brimmed hat, tipped back a little, with a band to match the scarf
+  const hat = new Group()
+  hat.position.set(-0.012, 0.185, 0)
+  hat.rotation.z = 0.1
+  head.add(hat)
+  const brim = new LatheGeometry(
+    [
+      [0.1, 0.014],
+      [0.16, -0.002],
+      [0.215, 0.006],
+      [0.232, 0.02],
+      [0.215, 0.022],
+      [0.16, 0.014],
+      [0.1, 0.03],
+    ].map(([r, y]) => new Vector2(r, y)),
+    28,
+  )
+  add(hat, brim.scale(1.08, 1, 0.94), mat.hat)
+  const crown = new LatheGeometry(
+    [
+      [0.128, 0],
+      [0.126, 0.05],
+      [0.112, 0.115],
+      [0.084, 0.142],
+      [0.04, 0.132],
+      [0.0001, 0.128],
+    ].map(([r, y]) => new Vector2(r, y)),
+    22,
+  )
+  add(hat, crown.scale(1.06, 1, 0.92), mat.hat)
+  add(
+    hat,
+    new CylinderGeometry(0.128, 0.13, 0.028, 22, 1, true).scale(1.07, 1, 0.93),
+    mat.warm,
+    0,
+    0.026,
+    0,
+  )
 
   /* ---------- limbs ---------- */
   const arms = ([1, -1] as const).map((side) => {
@@ -219,8 +258,8 @@ export function createTraveller() {
     elbow.position.y = -UPPER_ARM
     spine.add(shoulder)
     shoulder.add(elbow)
-    add(shoulder, limb(UPPER_ARM, [0.066, 0.06, 0.052]), mat.coat)
-    add(elbow, limb(FOREARM, [0.052, 0.05, 0.046]), mat.coat)
+    add(shoulder, limb(UPPER_ARM, [0.066, 0.06, 0.052]), mat.shirt)
+    add(elbow, limb(FOREARM, [0.052, 0.05, 0.046]), mat.shirt)
     add(elbow, new SphereGeometry(0.041, 10, 8).scale(0.9, 1.35, 0.7), mat.skin, 0, -0.3, 0)
     return { side, shoulder, elbow }
   })
@@ -528,7 +567,8 @@ export function createTraveller() {
       onPlant = fn
     },
     paint(p: Palette) {
-      mat.coat.color.set(p.coat)
+      mat.shirt.color.set(p.shirt)
+      mat.hat.color.set(p.hat)
       mat.trousers.color.set(p.trousers)
       mat.boots.color.set(p.boots)
       mat.pack.color.set(p.pack)

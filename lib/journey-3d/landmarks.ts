@@ -86,8 +86,8 @@ export function createLandmarks() {
     group,
     paint(p: Palette) {
       stone.color.set(p.stone)
-      timber.color.set(p.pack)
-      rope.color.set(p.roof)
+      timber.color.set(p.timber)
+      rope.color.set(p.timber)
     },
   }
 }

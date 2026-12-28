@@ -52,7 +52,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   scene.fog = fog
   const camera = new PerspectiveCamera(32, 1, 0.1, 760)
 
-  // low light from beyond the castle, so shadows run back toward the reader
+  // morning sun from beyond the castle, so shadows run back toward the reader
   const sun = new DirectionalLight()
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(heavy ? 2048 : 1024)
@@ -67,7 +67,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     near: 1,
     far: 120,
   })
-  const SUN_FROM = new Vector3(39, 32, -20)
+  const SUN_FROM = new Vector3(31, 42, -19)
   const fill = new HemisphereLight()
   scene.add(sun, sun.target, fill)
 
@@ -195,7 +195,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
       fill.groundColor.set(p.bounce)
       fill.intensity = p.fillPower
       printMaterial.color.set(p.hair)
-      motes.material.color.set(dark ? p.glow : p.rock)
+      motes.material.color.set(p.pollen)
       motes.material.blending = dark ? AdditiveBlending : 1
       landscape.paint(p)
       landmarks.paint(p)
