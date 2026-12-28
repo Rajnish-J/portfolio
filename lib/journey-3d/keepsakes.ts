@@ -1,5 +1,6 @@
-/* What he grew up with, left beside the first stretch of road: the bicycle he rode to school, a
-   cricket set, and the first computer, whose screen wakes and fills with lines as he comes near.
+/* What he grew up with, left beside the first stretch of road: the bicycle he rode to school, rusted
+   where he left it, a cricket set, and the first computer. The jungle has built a shrine round that
+   one, and its screen wakes and fills with lines as he comes near.
 
    How awake it is follows from where he is, so it goes back to sleep when the reader goes back. */
 
@@ -14,12 +15,16 @@ import {
   MeshLambertMaterial,
   SphereGeometry,
   TorusGeometry,
+  Vector3,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { assembly } from './assembly'
+import { Plant, type Green } from './foliage'
+import { creeper, grown } from './jungle-kit'
 import type { Palette } from './palette'
 import { clamp01, roadPoint, smooth } from './path'
-import { grained, worn } from './shader'
+import { grained, mossy, rusted, worn } from './shader'
+import { Masonry } from './stonework'
 import { STOPS, type Stop } from './stops'
 
 /* Set down at its stop, facing along the road and then `turn` further round. `settle` is how far
@@ -37,9 +42,10 @@ export function setDown(group: Group, stop: Stop, turn = 0, settle = 0) {
 export const inView = (stop: Stop, s: number, far: number) =>
   s < stop.s + 30 && stop.s - s < far + 20
 
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const LINES = [0.5, 0.78, 0.34, 0.66, 0.46]
 
-export function createKeepsakes() {
+export function createKeepsakes(green: Green) {
   const group = new Group()
   const timber = new MeshLambertMaterial(),
     frame = new MeshLambertMaterial(),
@@ -50,17 +56,22 @@ export function createKeepsakes() {
     ball = new MeshLambertMaterial(),
     shell = new MeshLambertMaterial(),
     screen = new MeshBasicMaterial(),
-    text = new MeshBasicMaterial({ side: DoubleSide })
+    text = new MeshBasicMaterial({ side: DoubleSide }),
+    stone = new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    moss = { value: new Color() }
+  mossy(stone, moss, { size: 1.5 })
   grained(timber, { size: 0.55 })
   grained(willow, { size: 0.5, strength: 0.4 })
   worn(leather)
-  worn(frame, 0.22)
+  rusted(frame, 0.62)
+  rusted(metal, 0.85)
   worn(shell, 0.16)
 
   /* ---------- the bicycle, against a bit of fence ---------- */
   const bicycle = new Group()
   {
-    const spot = setDown(bicycle, STOPS.bicycle, 0, 1)
+    const left = new Group()
+    const spot = setDown(left, STOPS.bicycle, 0, 1)
     const fence = assembly()
     for (const x of [-1.15, 0, 1.15])
       fence.add(
@@ -136,6 +147,50 @@ export function createKeepsakes() {
       .add(leather, new RoundedBoxGeometry(0.27, 0.075, 0.2, 2, 0.02), [-0.56, 0.768, 0])
       .add(shell, new BoxGeometry(0.24, 0.03, 0.18), [-0.56, 0.82, 0.004])
     bike.build(lean)
+
+    // up out of the grass, in through one wheel and the frame, and away along the rail
+    const growth = new Plant()
+    creeper(
+      growth,
+      [
+        V(-0.78, -0.12, 0.12),
+        V(-0.6, 0.12, 0.04),
+        V(-0.38, 0.32, -0.06),
+        V(-0.2, 0.56, -0.1),
+        V(-0.02, 0.78, -0.26),
+        V(0.3, 0.86, -0.27),
+        V(0.75, 0.83, -0.27),
+        V(1.12, 0.6, -0.27),
+      ],
+      5,
+      0.17,
+    )
+    creeper(
+      growth,
+      [
+        V(0.72, -0.1, 0.1),
+        V(0.56, 0.16, 0.05),
+        V(0.36, 0.3, -0.05),
+        V(0.34, 0.52, -0.1),
+        V(0.52, 0.5, -0.22),
+        V(0.8, 0.46, -0.27),
+      ],
+      17,
+      0.17,
+    )
+    creeper(
+      growth,
+      [
+        V(-1.15, -0.2, -0.26),
+        V(-1.12, 0.3, -0.27),
+        V(-1.16, 0.86, -0.28),
+        V(-0.8, 0.9, -0.26),
+        V(-0.55, 0.74, -0.24),
+      ],
+      29,
+      0.18,
+    )
+    bicycle.add(left, grown(growth, green, spot))
   }
 
   /* ---------- stumps, a bat against them, and the ball ---------- */
@@ -172,56 +227,111 @@ export function createKeepsakes() {
       .build(spot)
   }
 
-  /* ---------- the first computer, on a crate ---------- */
+  /* ---------- the first computer, let into a wayside shrine ---------- */
   const computer = new Group()
   const lines: Mesh[] = []
   {
-    const spot = setDown(computer, STOPS.computer, -1.25)
-    const crate = assembly().add(timber, new BoxGeometry(0.78, 0.8, 0.56), [0, 0.14, 0])
-    for (const y of [0.12, 0.31, 0.5])
-      for (const z of [-0.29, 0.29])
-        crate.add(timber, new BoxGeometry(0.86, 0.155, 0.03), [0, y, z])
-    for (const x of [-0.4, 0.4])
-      for (const y of [0.12, 0.31, 0.5])
-        crate.add(timber, new BoxGeometry(0.03, 0.155, 0.6), [x, y, 0])
-    crate.build(spot)
-
-    const desk = new Group()
-    desk.position.y = 0.58
-    spot.add(desk)
-    const set = assembly()
-      .add(shell, new RoundedBoxGeometry(0.5, 0.12, 0.42, 3, 0.015), [0, 0.06, -0.05])
-      .add(rubber, new BoxGeometry(0.17, 0.018, 0.01), [0.13, 0.075, 0.162])
-      .add(metal, new BoxGeometry(0.05, 0.02, 0.01), [-0.17, 0.06, 0.162])
-      .add(shell, new CylinderGeometry(0.1, 0.12, 0.04, 14), [0, 0.14, -0.06])
-      // the tube: a deep box behind, a wide face in front
-      .add(shell, new RoundedBoxGeometry(0.34, 0.29, 0.3, 3, 0.04), [0, 0.33, -0.17])
-      .add(shell, new RoundedBoxGeometry(0.45, 0.38, 0.16, 3, 0.025), [0, 0.345, 0.0])
-      .add(rubber, new BoxGeometry(0.36, 0.285, 0.01), [0, 0.36, 0.077])
-      // the keyboard, pulled out in front of it
-      .add(shell, new BoxGeometry(0.44, 0.024, 0.15), [0, 0.016, 0.21], [0.08, 0, 0])
+    const shrine = new Group()
+    const spot = setDown(shrine, STOPS.computer, -1.25)
+    const blocks = new Masonry()
+    blocks.block([1.16, 0.62, 0.96], [0, -0.06, 0], { wear: 0.05, shade: 0.88 })
+    blocks.block([0.94, 0.2, 0.8], [0, 0.34, 0], { wear: 0.035 })
+    blocks.block([1.06, 0.12, 0.92], [0, 0.5, 0.01], { wear: 0.03, shade: 1.06 })
+    // the niche: a sill, two posts and what they carry, going up in steps
+    blocks.block([0.72, 0.09, 0.42], [0, 0.605, -0.15], { wear: 0.012 })
+    for (const x of [-0.3, 0.3]) {
+      blocks.block([0.13, 0.42, 0.34], [x, 0.855, -0.16], { wear: 0.014 })
+      blocks.block([0.17, 0.05, 0.38], [x, 0.675, -0.155], { wear: 0.01, shade: 1.08 })
+      blocks.block([0.17, 0.05, 0.38], [x, 1.045, -0.155], { wear: 0.01, shade: 1.08 })
+    }
+    blocks.block([0.5, 0.46, 0.14], [0, 0.86, -0.3], { wear: 0.02, shade: 0.8 })
+    blocks.block([0.84, 0.11, 0.48], [0, 1.12, -0.15], { wear: 0.025, shade: 1.05 })
+    blocks.block([0.64, 0.1, 0.38], [0, 1.225, -0.16], { wear: 0.02 })
+    blocks.block([0.44, 0.1, 0.3], [0, 1.325, -0.16], { wear: 0.02 })
+    blocks.block([0.24, 0.11, 0.2], [0, 1.425, -0.16], { wear: 0.02, shade: 1.06 })
+    // its keys, cut in stone like the rest of it
+    blocks.block([0.7, 0.05, 0.27], [0, 0.578, 0.28], { turn: [0.1, 0, 0], wear: 0.012 })
     for (let row = 0; row < 3; row++)
-      set.add(
-        rubber,
-        new BoxGeometry(0.39, 0.01, 0.028),
-        [0, 0.032, 0.17 + row * 0.04],
-        [0.08, 0, 0],
-      )
-    set.build(desk)
-    const glass = new Mesh(new BoxGeometry(0.33, 0.255, 0.01), screen)
-    glass.position.set(0, 0.36, 0.081)
-    desk.add(glass)
+      for (let i = 0; i < 9; i++)
+        if (row < 2 || i < 2 || i > 6)
+          blocks.block(
+            [0.056, 0.026, 0.056],
+            [(i - 4) * 0.068, 0.612 - row * 0.0066, 0.212 + row * 0.068],
+            { turn: [0.1, 0, 0], wear: 0.006, shade: 1.16 },
+          )
+    blocks.block([0.31, 0.026, 0.056], [0, 0.5988, 0.348], {
+      turn: [0.1, 0, 0],
+      wear: 0.006,
+      shade: 1.16,
+    })
+    const built = new Mesh(blocks.build(), stone)
+    built.castShadow = built.receiveShadow = true
+    spot.add(built)
+
+    const face = new Group()
+    face.position.set(0, 0.86, -0.2)
+    face.scale.setScalar(1.36)
+    spot.add(face)
+    const glass = new Mesh(new BoxGeometry(0.345, 0.265, 0.01), screen)
+    face.add(glass)
     LINES.forEach((wide, i) => {
       const line = new Mesh(new BoxGeometry(0.27 * wide, 0.016, 0.004), text)
       line.geometry.translate(0.135 * wide, 0, 0) // written from the left
-      line.position.set(-0.135 + (i === 1 || i === 3 ? 0.03 : 0), 0.45 - i * 0.043, 0.088)
-      desk.add(line)
+      line.position.set(-0.135 + (i === 1 || i === 3 ? 0.03 : 0), 0.09 - i * 0.043, 0.007)
+      face.add(line)
       lines.push(line)
     })
     const cursor = new Mesh(new BoxGeometry(0.014, 0.02, 0.004), text)
-    cursor.position.set(-0.128, 0.45 - LINES.length * 0.043, 0.088)
-    desk.add(cursor)
+    cursor.position.set(-0.128, 0.09 - LINES.length * 0.043, 0.007)
+    face.add(cursor)
     lines.push(cursor)
+
+    const growth = new Plant()
+    creeper(
+      growth,
+      [
+        V(0.5, -0.3, -0.36),
+        V(0.5, 0.3, -0.42),
+        V(0.42, 0.62, -0.34),
+        V(0.39, 1.0, -0.2),
+        V(0.42, 1.2, 0.02),
+        V(0.22, 1.29, 0.05),
+        V(0.05, 1.4, -0.03),
+      ],
+      3,
+      0.13,
+    )
+    creeper(
+      growth,
+      [
+        V(0.05, 1.4, -0.03),
+        V(-0.2, 1.3, 0.05),
+        V(-0.36, 1.19, 0.1),
+        V(-0.4, 1.0, 0.1),
+        V(-0.42, 0.82, 0.09),
+      ],
+      11,
+      0.12,
+    )
+    creeper(
+      growth,
+      [
+        V(-0.62, -0.25, 0.3),
+        V(-0.56, 0.2, 0.44),
+        V(-0.5, 0.46, 0.5),
+        V(-0.46, 0.6, 0.2),
+        V(-0.39, 0.74, 0.03),
+      ],
+      23,
+      0.13,
+    )
+    for (const [x, z, r] of [
+      [0.68, 0.34, 0.5],
+      [-0.7, -0.2, 0.62],
+    ])
+      for (let i = 0; i < 6; i++)
+        growth.frond(V(x, -0.12, z), i * 1.05 + x, r, 0.42, 0.5, 0.15, 4, '#4a7a2f', 'fern')
+    computer.add(shrine, grown(growth, green, spot))
   }
 
   group.add(bicycle, cricket, computer)
@@ -257,6 +367,8 @@ export function createKeepsakes() {
       willow.color.set(p.willow)
       ball.color.set(p.ball)
       shell.color.set(p.shell)
+      stone.color.set(p.stone)
+      moss.value.set(p.moss)
       off.set(p.screen)
       on.set(p.screen).lerp(ink.set(p.glow), 0.12)
       ink.set(p.glow)

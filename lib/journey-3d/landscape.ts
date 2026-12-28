@@ -173,7 +173,7 @@ const KINDS: Kind[] = [
 ]
 
 /* Weathered stone: round once, split and worn since. */
-function boulder() {
+export function boulder() {
   const g = new IcosahedronGeometry(1, 2)
   const p = g.attributes.position
   const v = new Vector3()

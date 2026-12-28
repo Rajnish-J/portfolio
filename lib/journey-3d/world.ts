@@ -1,6 +1,7 @@
 /* Assembles the scene and runs its loop. Plain three.js on purpose: nothing here changes at
    React's pace, and leaving the React renderer out roughly halves what the page downloads. */
 
+import type { CampName } from '@/lib/journey-checkpoints'
 import { air, breathe } from './air'
 import {
   ACESFilmicToneMapping,
@@ -27,6 +28,7 @@ import {
   type Material,
 } from 'three'
 import { createBridge } from './bridge'
+import { createCamps } from './camps'
 import { applyFrame, frameAt } from './camera'
 import { createClock } from './clock'
 import { createCreatures } from './creatures'
@@ -40,7 +42,7 @@ import { createLandscape } from './landscape'
 import { moodAt } from './moods'
 import { createPalace } from './palace'
 import { palettes, type Palette } from './palette'
-import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
+import { LANDMARKS, clamp01, damp, headingAt, mix, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
 import { createRobot } from './robot'
 import { createSky } from './sky'
@@ -59,9 +61,13 @@ export type JourneyWorld = Awaited<ReturnType<typeof createJourneyWorld>>
 /* Lets the page draw and answer between one piece of the scene and the next. */
 const pause = () => new Promise((go) => setTimeout(go))
 
+/* Where a campfire is on the screen, in pixels, each time that changes; `shown` once it is lit, and
+   for as long as it is in the picture. */
+export type OnCamp = (name: CampName, x: number, y: number, shown: boolean) => void
+
 export async function createJourneyWorld(
   canvas: HTMLCanvasElement,
-  { heavy, onSky }: { heavy: boolean; onSky?: (colour: string) => void },
+  { heavy, onSky, onCamp }: { heavy: boolean; onSky?: (colour: string) => void; onCamp?: OnCamp },
 ) {
   await loadSurfaces(heavy)
   const renderer = new WebGLRenderer({
@@ -100,7 +106,7 @@ export async function createJourneyWorld(
   const sunWay = air.uSunWay.value // where it stands: sky.ts moves it through the day
   const fill = new HemisphereLight()
   // by night one small warm light keeps the traveller company: the gate's eyes, the robot's, and
-  // from graduation on the lantern they carry
+  // from graduation on the lantern they carry, or a campfire while they are beside one
   const ember = new PointLight(0xffffff, 0, 13, 1.5)
   scene.add(sun, sun.target, fill, ember)
 
@@ -115,9 +121,10 @@ export async function createJourneyWorld(
   await pause()
   const traveller = createTraveller()
   const robot = createRobot(heavy)
-  const keepsakes = createKeepsakes(),
-    waypoints = createWaypoints(),
-    helpers = createHelpers()
+  const keepsakes = createKeepsakes(green),
+    waypoints = createWaypoints(green, shared.time),
+    helpers = createHelpers(),
+    camps = createCamps(shared.time, green, heavy)
   const weather = createWeather(heavy, sunWay)
   const heavens = createSky()
   const creatures = createCreatures()
@@ -134,6 +141,7 @@ export async function createJourneyWorld(
     keepsakes.group,
     waypoints.group,
     helpers.group,
+    camps.group,
     weather.group,
     creatures.group,
     debris.group,
@@ -208,7 +216,8 @@ export async function createJourneyWorld(
     sun.position.copy(target).addScaledVector(sunWay, 58)
   }
 
-  const cloud = new Color()
+  const cloud = new Color(),
+    warmth = new Vector3()
   const eye = new Vector3(),
     at = new Vector3()
   const clock = createClock()
@@ -216,6 +225,8 @@ export async function createJourneyWorld(
     moment = 0, // and where the traveller has got to
     time = 0,
     narrow = 0,
+    wide = 1, // the canvas, in the page's own pixels
+    tall = 1,
     pointer = { x: 0, y: 0 },
     dark = false,
     palette: Palette = palettes.light,
@@ -254,8 +265,9 @@ export async function createJourneyWorld(
     camera.translateX(drift.x * 0.3 + Math.sin(time * 0.37) * 0.025)
     camera.translateY(Math.sin(time * 0.5) * 0.02 - drift.y * 0.16)
     keepsakes.update(s, frame.far, time)
-    waypoints.update(s, frame.far, time)
+    waypoints.update(s, eye, frame.near, frame.far, time)
     helpers.update(s, frame.far, time, dt)
+    camps.update(s, eye, frame.near, frame.far, time)
     fog.near = frame.near
     fog.far = frame.far
 
@@ -292,6 +304,16 @@ export async function createJourneyWorld(
         9 * smooth(3.2, 6, moment) * (1 - smooth(9, 11, moment)) +
         2.2 * smooth(13.8, 14.8, moment) * (1 - smooth(17.6, 18.6, moment)) +
         2.6 * smooth(23, 24.6, moment) * (0.94 + 0.06 * Math.sin(time * 7))
+      for (const fire of camps.fires) {
+        if (!fire.lit) continue
+        // from over the flames, or it would light nothing but the stones about them
+        ember.position.lerp(warmth.copy(fire.at).setY(fire.at.y + 0.55), fire.lit)
+        ember.intensity = mix(
+          ember.intensity,
+          13 * (0.88 + 0.08 * Math.sin(time * 11) + 0.06 * Math.sin(time * 17.3)),
+          fire.lit,
+        )
+      }
     }
     if (draw && onSky) {
       const now = `#${sky.getHexString()}`
@@ -314,6 +336,13 @@ export async function createJourneyWorld(
     if (draw) {
       palace.shade(renderer)
       renderer.render(scene, camera)
+      if (onCamp)
+        for (const { name, at: fire, lit } of camps.fires) {
+          warmth.copy(fire).project(camera)
+          const { x, y, z } = warmth
+          const shown = lit > 0.2 && z < 1 && Math.abs(x) < 0.97 && Math.abs(y) < 0.97
+          onCamp(name, (x * 0.5 + 0.5) * wide, (0.5 - y * 0.5) * tall, shown)
+        }
     }
   }
 
@@ -385,14 +414,16 @@ export async function createJourneyWorld(
       keepsakes.paint(p)
       waypoints.paint(p, dark)
       helpers.paint(p, dark)
+      camps.paint(p, dark)
       debris.paint(p)
       weather.paint(dark)
       creatures.paint(dark)
     },
     resize(width: number, height: number) {
-      renderer.setSize(width, height, false)
+      renderer.setSize((wide = width), (tall = height), false)
       camera.aspect = width / height
       narrow = clamp01((1.35 - camera.aspect) / 0.8)
+      waypoints.fit(narrow)
       landscape.again()
     },
     start() {

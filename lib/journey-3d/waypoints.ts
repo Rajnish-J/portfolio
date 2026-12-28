@@ -1,18 +1,19 @@
 /* What stands beside the road once there is work to do: the first desk, a star on a stone, and the
-   tent where the cloud-native people met. Each wakes as he comes up to it and sleeps again behind
-   him if the reader turns back. The glows are only bright colours; nothing here adds a light. */
+   pavilion where the cloud-native people met. All of it is built of what grows here, as a camp is
+   (jungle-kit.ts). Each wakes as he comes up to it and sleeps again behind him if the reader turns
+   back. The glows are only bright colours; nothing here adds a light. */
 
 import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
-  CircleGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
   ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -24,19 +25,27 @@ import {
   SphereGeometry,
   Sprite,
   SpriteMaterial,
+  TorusGeometry,
+  Vector2,
   Vector3,
   type BufferAttribute,
+  type Object3D,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { assembly } from './assembly'
+import { createFlames } from './fire'
+import { Plant, type Green } from './foliage'
+import { bamboo, grown, lash, log, thatch } from './jungle-kit'
 import { inView, setDown } from './keepsakes'
 import type { Palette } from './palette'
 import { mix, smooth } from './path'
-import { gilded, grained, mossy, worn } from './shader'
+import { gilded, grained, mossy, worn, woven } from './shader'
 import { Masonry } from './stonework'
 import { STOPS } from './stops'
 import { softDisc } from './water'
 import { gustAt, wind } from './wind'
+
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
 function starGeometry(outer: number, inner: number, depth: number) {
   const s = new Shape()
@@ -57,54 +66,46 @@ function starGeometry(outer: number, inner: number, depth: number) {
   return g.translate(0, 0, -depth / 2)
 }
 
-/* A cloth roof: up to a ridge and sagging a little between its poles, in stripes of two cloths. */
-function stripes(wide: number, deep: number, rise: number, count: number, odd: number) {
-  const pos: number[] = []
-  const at = (u: number, v: number) => {
-    const x = (u - 0.5) * wide,
-      z = (v - 0.5) * deep
-    const up = 1 - Math.abs(v * 2 - 1)
-    const sag = 0.1 * Math.sin(Math.PI * u) + 0.07 * Math.sin(Math.PI * up)
-    return [x, rise * up - sag, z]
-  }
-  const ROWS = 8
-  for (let i = odd; i < count; i += 2)
-    for (let r = 0; r < ROWS; r++) {
-      const [u0, u1, v0, v1] = [i / count, (i + 1) / count, r / ROWS, (r + 1) / ROWS]
-      for (const [u, v] of [
-        [u0, v0],
-        [u0, v1],
-        [u1, v1],
-        [u0, v0],
-        [u1, v1],
-        [u1, v0],
-      ])
-        pos.push(...at(u, v))
-    }
-  // and a strip hanging down at the front and the back
-  for (let i = odd; i < count; i += 2)
-    for (const v of [0, 1]) {
-      const a = at(i / count, v),
-        b = at((i + 1) / count, v),
-        tip = [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 0.3, a[2]]
-      const low = (p: number[]) => [p[0], p[1] - 0.17, p[2]]
-      pos.push(...a, ...low(a), ...low(b), ...a, ...low(b), ...b, ...low(a), ...tip, ...low(b))
-    }
-  const g = new BufferGeometry()
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3))
-  g.computeVertexNormals()
-  return g
-}
+/* A Kerala lamp: a broad foot, a turned stem, and a dish of oil with a wick to each side. */
+const LAMP = [
+  [0, 0],
+  [0.2, 0],
+  [0.19, 0.03],
+  [0.09, 0.07],
+  [0.045, 0.13],
+  [0.032, 0.24],
+  [0.06, 0.28],
+  [0.032, 0.32],
+  [0.027, 0.5],
+  [0.052, 0.54],
+  [0.027, 0.58],
+  [0.025, 0.74],
+  [0.05, 0.78],
+  [0.15, 0.82],
+  [0.168, 0.86],
+  [0.15, 0.852],
+  [0.035, 0.84],
+  [0.024, 0.93],
+  [0.042, 0.96],
+  [0.02, 1.0],
+  [0, 1.07],
+]
 
-export function createWaypoints() {
+export function createWaypoints(green: Green, time: { value: number }) {
   const group = new Group()
   const timber = new MeshLambertMaterial(),
-    metal = new MeshLambertMaterial(),
+    bark = new MeshLambertMaterial(),
+    cutWood = new MeshLambertMaterial(),
+    cane = new MeshLambertMaterial(),
+    mat = new MeshLambertMaterial(),
+    husk = new MeshLambertMaterial(),
+    gilt = new MeshLambertMaterial({ side: DoubleSide }),
     dark = new MeshLambertMaterial(),
     paper = new MeshLambertMaterial(),
     rope = new MeshLambertMaterial(),
-    canvas = new MeshLambertMaterial({ side: DoubleSide }),
-    cloth = new MeshLambertMaterial({ side: DoubleSide }),
+    indigo = new MeshLambertMaterial(),
+    madder = new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }),
+    turmeric = new MeshLambertMaterial({ side: DoubleSide, vertexColors: true }),
     stone = new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
     gold = new MeshLambertMaterial(),
     screen = new MeshBasicMaterial(),
@@ -113,47 +114,126 @@ export function createWaypoints() {
   const moss = { value: new Color() }
   mossy(stone, moss)
   grained(timber, { size: 0.6 })
-  worn(canvas, 0.2)
-  worn(cloth, 0.2)
+  grained(bark, { size: 0.7 })
+  grained(cutWood, { size: 0.5, strength: 0.4 })
+  grained(cane, { size: 1.3, strength: 0.35 })
+  grained(husk, { size: 0.35, strength: 0.9 })
+  woven(mat)
+  worn(madder, 0.25)
+  worn(turmeric, 0.25)
+  gilded(gilt, { size: 0.9 })
   gilded(gold, { size: 1.3 })
   const disc = softDisc()
+
+  /* A folding case, for something to work at: its lower half here, and the lid's to come. */
+  const CASE = [0.46, 0.3] // wide, deep
+  const edged = (
+    kit: ReturnType<typeof assembly>,
+    x: number,
+    y: number,
+    z: number,
+    high: number,
+  ) => {
+    const [w, d] = CASE
+    kit.add(timber, new RoundedBoxGeometry(w, high, d, 2, 0.006), [x, y, z])
+    for (const i of [-1, 1]) {
+      kit.add(gilt, new BoxGeometry(w + 0.008, high * 0.5, 0.01), [x, y, z + (i * d) / 2])
+      kit.add(gilt, new BoxGeometry(0.01, high * 0.5, d + 0.008), [x + (i * w) / 2, y, z])
+      for (const j of [-1, 1])
+        kit.add(gilt, new BoxGeometry(0.05, high + 0.006, 0.05), [
+          x + i * (w / 2 - 0.022),
+          y,
+          z + j * (d / 2 - 0.022),
+        ])
+    }
+    return kit
+  }
 
   /* ---------- the first desk ---------- */
   const desk = new Group(),
     lid = new Group(),
-    work: Mesh[] = []
+    work: Mesh[] = [],
+    roof: Object3D[] = []
   {
-    const spot = setDown(desk, STOPS.desk, -1.05)
+    const place = new Group()
+    const spot = setDown(place, STOPS.desk, -1.05)
     const set = assembly()
-      .add(timber, new RoundedBoxGeometry(1.35, 0.055, 0.68, 2, 0.015), [0, 0.76, 0])
-      .add(timber, new BoxGeometry(1.2, 0.1, 0.03), [0, 0.69, -0.28])
-      .add(timber, new BoxGeometry(0.36, 0.13, 0.5), [0.43, 0.67, -0.02])
-      .add(metal, new SphereGeometry(0.016, 8, 6), [0.43, 0.67, 0.24])
-    for (const x of [-0.6, 0.6])
-      for (const z of [-0.27, 0.27])
-        set.rod(timber, [x * 1.04, -0.35, z * 1.06], [x, 0.74, z], 0.032, 6)
+    // logs split down the middle, laid flat side up
+    ;[-0.255, -0.085, 0.085, 0.255].forEach((z, i) => {
+      const long = 1.42 + [0.05, -0.04, 0.08, -0.02][i],
+        x = [0.02, -0.03, 0.01, 0.03][i]
+      set
+        .add(
+          bark,
+          new CylinderGeometry(0.086, 0.086, long, 10, 1, false, 0, Math.PI)
+            .rotateZ(Math.PI / 2)
+            .rotateX(Math.PI / 2),
+          [x, 0.77, z],
+        )
+        .add(cutWood, new BoxGeometry(long - 0.01, 0.02, 0.165), [x, 0.775, z])
+    })
+    // on forked legs, tied where the bearers lie in them
+    for (const x of [-0.56, 0.56]) {
+      set.rod(bark, [x, 0.665, -0.4], [x, 0.665, 0.4], 0.036, 8)
+      for (const z of [-0.27, 0.27]) {
+        const foot: [number, number, number] = [x * 1.08, -0.35, z * 1.16],
+          crotch: [number, number, number] = [x, 0.52, z]
+        set
+          .rod(bark, foot, crotch, 0.036, 7)
+          .rod(bark, crotch, [x - 0.075, 0.7, z], 0.024, 6)
+          .rod(bark, crotch, [x + 0.075, 0.7, z], 0.024, 6)
+        lash(set, rope, [x, 0.665, z], 0.038, [0, 0, 1], 5)
+      }
+    }
+    log(set, bark, cutWood, [-0.12, -0.2, 0.74], [-0.12, 0.44, 0.74], 0.19) // to sit on
     set
-      // a sawn log to sit on
-      .add(timber, new CylinderGeometry(0.19, 0.21, 0.62, 12), [-0.12, 0.13, 0.72])
-      // papers under a mug, and a book or two
-      .add(paper, new BoxGeometry(0.21, 0.012, 0.29), [0.42, 0.795, 0.08], [0, 0.22, 0])
-      .add(paper, new BoxGeometry(0.21, 0.008, 0.29), [0.44, 0.803, 0.07], [0, -0.1, 0])
-      .add(canvas, new CylinderGeometry(0.042, 0.036, 0.095, 12), [0.43, 0.853, 0.02])
-      .add(cloth, new BoxGeometry(0.2, 0.045, 0.27), [-0.5, 0.811, -0.1], [0, 0.12, 0])
-      .add(dark, new BoxGeometry(0.18, 0.035, 0.25), [-0.5, 0.852, -0.09], [0, -0.16, 0])
-      // the laptop's lower half
-      .add(metal, new RoundedBoxGeometry(0.42, 0.018, 0.28, 2, 0.007), [-0.04, 0.798, 0.04])
-      .add(dark, new BoxGeometry(0.36, 0.004, 0.12), [-0.04, 0.808, 0.0])
-      .add(dark, new BoxGeometry(0.11, 0.003, 0.07), [-0.04, 0.808, 0.12])
+      // pages under a cup, and a book or two
+      .add(paper, new BoxGeometry(0.21, 0.012, 0.29), [0.45, 0.795, 0.08], [0, 0.22, 0])
+      .add(paper, new BoxGeometry(0.21, 0.008, 0.29), [0.47, 0.803, 0.07], [0, -0.1, 0])
+      .add(bark, new CylinderGeometry(0.05, 0.034, 0.08, 12), [0.46, 0.847, 0.02])
+      .add(indigo, new BoxGeometry(0.2, 0.045, 0.27), [-0.53, 0.811, -0.05], [0, 0.12, 0])
+      .add(dark, new BoxGeometry(0.18, 0.035, 0.25), [-0.53, 0.852, -0.04], [0, -0.16, 0])
+    edged(set, -0.04, 0.806, 0.04, 0.034)
+    set.add(dark, new BoxGeometry(0.37, 0.004, 0.13), [-0.04, 0.824, 0.0])
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 9; i++)
+        set.add(cutWood, new BoxGeometry(0.031, 0.008, 0.029), [
+          -0.04 + (i - 4) * 0.039,
+          0.828,
+          -0.04 + row * 0.039,
+        ])
+    set.add(gilt, new BoxGeometry(0.11, 0.004, 0.06), [-0.04, 0.824, 0.125])
+
     set.build(spot)
 
-    lid.position.set(-0.04, 0.808, -0.1)
+    // the roof over the back of it, falling toward the reader so that they see it is one
+    const canes = assembly(),
+      over = new Group()
+    for (const x of [-0.7, 0.7]) {
+      bamboo(canes, cane, [x * 1.04, -0.5, -0.94], [x, 2.12, -0.88], 0.034)
+      bamboo(canes, cane, [x * 1.1, -0.5, -0.24], [x * 1.08, 1.86, -0.24], 0.03)
+      canes.rod(cane, [x, 2.16, -1], [x * 1.02, 1.78, -0.1], 0.024, 8)
+      lash(canes, rope, [x, 2.09, -0.88], 0.04)
+      lash(canes, rope, [x * 1.08, 1.83, -0.24], 0.036)
+    }
+    for (const [y, z] of [
+      [2.13, -0.92],
+      [1.98, -0.56],
+      [1.83, -0.2],
+    ])
+      canes.rod(cane, [-0.86, y, z], [0.86, y, z], 0.018, 7)
+    canes.build(over)
+    spot.add(over)
+    const leaves = new Plant()
+    thatch(leaves, V(-0.92, 2.2, -1.04), V(0.92, 2.2, -1.04), V(0, -0.36, 0.84), 43)
+    roof.push(over, grown(leaves, green, spot))
+    desk.add(place, roof[1])
+
+    lid.position.set(-0.04, 0.826, -0.105)
     spot.add(lid)
-    assembly()
-      .add(metal, new RoundedBoxGeometry(0.42, 0.012, 0.28, 2, 0.005), [0, 0.006, 0.14])
-      .build(lid)
-    const glass = new Mesh(new BoxGeometry(0.385, 0.002, 0.245), screen)
-    glass.position.set(0, -0.0015, 0.14)
+    edged(assembly(), 0, 0.011, CASE[1] / 2, 0.022).build(lid)
+    const glass = new Mesh(new BoxGeometry(0.385, 0.002, 0.235), screen)
+    glass.position.set(0, -0.0045, 0.15)
     lid.add(glass)
     // what is on it: a window's bar, and code. Down the open screen is back toward the hinge
     ;[
@@ -167,7 +247,7 @@ export function createWaypoints() {
       [0.2, 0.074, 0],
     ].forEach(([wide, z, inset]) => {
       const line = new Mesh(new BoxGeometry(wide, 0.002, 0.011).translate(wide / 2, 0, 0), text)
-      line.position.set(-0.18 + inset, -0.0035, z)
+      line.position.set(-0.18 + inset, -0.0065, z + 0.006)
       lid.add(line)
       work.push(line)
     })
@@ -197,52 +277,133 @@ export function createWaypoints() {
     spot.add(star, halo)
   }
 
-  /* ---------- the tent, its banners, and the lanterns between them ---------- */
+  /* ---------- the pavilion, its banners, and the lanterns between them ---------- */
   const tent = new Group()
   const flags: { mesh: Mesh; rest: BufferAttribute; at: Vector3 }[] = []
   let bulbs: Points<BufferGeometry, PointsMaterial>
   const string = new Group()
+  const burning = { value: 2 }, // always
+    thin = { value: 0 }
+  let wicks: ReturnType<typeof createFlames>
   {
-    const spot = setDown(tent, STOPS.tent, -0.5)
+    const place = new Group()
+    const spot = setDown(place, STOPS.tent, -0.5)
     const frame = assembly()
-    for (const x of [-1.65, 1.65])
-      for (const z of [-1, 1]) frame.rod(timber, [x, -0.8, z], [x, 2.08, z], 0.045)
-    for (const x of [-1.65, 1.65])
-      frame
-        .rod(timber, [x, 2.05, -1], [x, 2.62, 0], 0.035)
-        .rod(timber, [x, 2.62, 0], [x, 2.05, 1], 0.035)
-    frame.rod(timber, [-1.7, 2.6, 0], [1.7, 2.6, 0], 0.035)
-    // the counter, dressed to the ground, with a cloud on the front of it
-    frame
-      .add(cloth, new BoxGeometry(2.2, 1.15, 0.6), [0, 0.35, 0.62])
-      .add(timber, new BoxGeometry(2.36, 0.05, 0.74), [0, 0.95, 0.62])
+    const EAVES = 2.05,
+      RIDGE = 2.72
+    for (const x of [-1.65, 1.65]) {
+      for (const z of [-1, 1]) {
+        bamboo(frame, cane, [x, -0.8, z], [x, EAVES + 0.06, z], 0.052)
+        lash(frame, rope, [x, EAVES - 0.02, z], 0.052, [0, 1, 0], 6)
+      }
+      bamboo(frame, cane, [x, -0.8, 0], [x, RIDGE, 0], 0.045)
+      for (const z of [-1, 1]) bamboo(frame, cane, [x, RIDGE, 0], [x, EAVES - 0.12, z * 1.22], 0.03)
+    }
+    for (const z of [-1, 1]) bamboo(frame, cane, [-1.85, EAVES, z], [1.85, EAVES, z], 0.036)
+    bamboo(frame, cane, [-1.95, RIDGE, 0], [1.95, RIDGE, 0], 0.036)
+    for (const x of [-0.82, 0, 0.82])
+      for (const z of [-1, 1]) frame.rod(cane, [x, RIDGE, 0], [x, EAVES - 0.12, z * 1.22], 0.02, 6)
+    const leaves = new Plant()
+    for (const z of [-1, 1])
+      thatch(
+        leaves,
+        V(-1.96, RIDGE + 0.07, z * -0.05),
+        V(1.96, RIDGE + 0.07, z * -0.05),
+        V(0, EAVES - RIDGE - 0.14, z * 1.32),
+        90 + z * 7,
+      )
+    // and a cap of leaves folded over the ridge
+    for (const z of [-1, 1])
+      thatch(
+        leaves,
+        V(-1.96, RIDGE + 0.15, 0),
+        V(1.96, RIDGE + 0.15, 0),
+        V(0, -0.2, z * 0.36),
+        9 + z,
+      )
+
+    // the counter: palm leaf woven over a frame of cane
+    frame.add(mat, new BoxGeometry(2.16, 1.12, 0.56), [0, 0.35, 0.62])
+    for (const x of [-1.08, 1.08]) bamboo(frame, cane, [x, -0.5, 0.9], [x, 0.93, 0.9], 0.034)
+    for (const y of [0.02, 0.88]) bamboo(frame, cane, [-1.16, y, 0.915], [1.16, y, 0.915], 0.026)
+    for (const x of [-1.08, 1.08]) lash(frame, rope, [x, 0.88, 0.905], 0.04, [0, 1, 0], 5)
+    for (const z of [0.42, 0.64, 0.86])
+      frame.add(timber, new BoxGeometry(2.4, 0.05, 0.21), [0.01 * Math.sin(z * 40), 0.95, z])
+    // the sign on the front of it: a cloud, carved proud of its board
+    const sign: [number, number, number] = [0.01, 0.5, 0.965]
+    frame.add(
+      timber,
+      new CylinderGeometry(0.46, 0.46, 0.035, 9).rotateX(Math.PI / 2).scale(1.18, 0.72, 1),
+      sign,
+    )
+    frame.add(
+      gilt,
+      new TorusGeometry(0.46, 0.014, 6, 9).rotateZ(Math.PI / 18).scale(1.18, 0.72, 1),
+      [sign[0], sign[1], sign[2] + 0.016],
+    )
+    const puff = (r: number) => new CylinderGeometry(r * 0.94, r, 0.04, 20).rotateX(Math.PI / 2)
     for (const [x, y, r] of [
-      [-0.24, 0.52, 0.15],
-      [0.02, 0.61, 0.21],
-      [0.27, 0.52, 0.16],
+      [-0.21, -0.025, 0.125],
+      [0.01, 0.05, 0.175],
+      [0.22, -0.02, 0.13],
     ])
-      frame.add(canvas, new CircleGeometry(r, 20), [x, y, 0.927])
-    frame.add(canvas, new PlaneGeometry(0.52, 0.16), [0.015, 0.445, 0.927])
+      frame.add(cutWood, puff(r), [sign[0] + x, sign[1] + y, sign[2] + 0.03])
+    frame.add(cutWood, new BoxGeometry(0.43, 0.13, 0.04), [
+      sign[0],
+      sign[1] - 0.085,
+      sign[2] + 0.03,
+    ])
     // things to take away, and one machine to show it on
     frame
       .add(paper, new BoxGeometry(0.18, 0.05, 0.13), [0.72, 1, 0.7], [0, 0.2, 0])
       .add(paper, new BoxGeometry(0.18, 0.03, 0.13), [0.48, 0.99, 0.76], [0, -0.15, 0])
-      .add(metal, new BoxGeometry(0.38, 0.016, 0.25), [-0.55, 0.985, 0.62])
-      .add(metal, new BoxGeometry(0.38, 0.25, 0.014), [-0.55, 1.11, 0.45], [-0.25, 0, 0])
-      .add(lamp, new BoxGeometry(0.34, 0.21, 0.004), [-0.55, 1.11, 0.461], [-0.25, 0, 0])
-      .add(canvas, stripes(3.7, 2.35, 0.62, 8, 0), [0, 2.06, 0])
-      .add(cloth, stripes(3.7, 2.35, 0.62, 8, 1), [0, 2.06, 0])
-    // a tall pole at either side, for the banners
+    edged(frame, -0.55, 0.992, 0.66, 0.03)
+    const shown = new Group()
+    shown.position.set(-0.55, 1.01, 0.515)
+    shown.rotation.x = -Math.PI / 2 - 0.25
+    spot.add(shown)
+    edged(assembly(), 0, 0.011, CASE[1] / 2, 0.022)
+      .add(lamp, new BoxGeometry(0.385, 0.004, 0.235), [0, -0.003, CASE[1] / 2])
+      .build(shown)
+
+    // the lamp that is lit when anything begins here, and coconuts for whoever is thirsty
+    const LIT_AT = V(1.36, -0.02, 1.42)
+    const brass = new LatheGeometry(
+      LAMP.map(([r, y]) => new Vector2(r, y)),
+      18,
+    )
+    frame.add(gilt, brass, [LIT_AT.x, LIT_AT.y, LIT_AT.z])
+    for (const [x, z, r] of [
+      [-1.42, 1.18, 0.15],
+      [-1.2, 1.32, 0.135],
+      [-1.36, 1.46, 0.14],
+      [-1.32, 1.3, 0.13],
+    ])
+      frame.add(
+        husk,
+        new SphereGeometry(r, 12, 9).scale(1, 1.14, 1),
+        [x, r === 0.13 ? 0.24 : 0.05, z],
+        [r * 9, x, 0.5],
+      )
+
+    // a tall cane at either side, for the banners
     const POLES = [-2.6, 2.6]
-    for (const x of POLES)
-      frame
-        .rod(timber, [x, -0.9, 0.9], [x, 3.55, 0.9], 0.04)
-        .rod(timber, [x - 0.02, 3.42, 0.9], [x + (x < 0 ? 0.78 : -0.78), 3.42, 0.9], 0.022)
-        .add(timber, new SphereGeometry(0.075, 10, 8), [x, 3.6, 0.9])
+    for (const x of POLES) {
+      bamboo(frame, cane, [x, -0.9, 0.9], [x, 3.62, 0.9], 0.045)
+      frame.rod(cane, [x - 0.02, 3.42, 0.9], [x + (x < 0 ? 0.78 : -0.78), 3.42, 0.9], 0.022)
+      lash(frame, rope, [x, 3.42, 0.9], 0.042)
+    }
     frame.build(spot)
     POLES.forEach((x, i) => {
-      const flag = new PlaneGeometry(0.66, 1.95, 3, 12).translate(0, -0.975, 0)
-      const mesh = new Mesh(flag, i ? canvas : cloth)
+      const flag = new PlaneGeometry(0.66, 1.95, 3, 24).translate(0, -0.975, 0)
+      // bands left pale where the cloth was tied before it went in the dye
+      const tone = new Float32Array(flag.attributes.position.count * 3)
+      for (let k = 0; k < tone.length / 3; k++) {
+        const row = Math.floor(k / 4)
+        tone.fill(row === 3 || row === 19 || row === 21 ? 1.9 : 1, k * 3, k * 3 + 3)
+      }
+      flag.setAttribute('color', new Float32BufferAttribute(tone, 3))
+      const mesh = new Mesh(flag, i ? turmeric : madder)
       mesh.position.set(x + (x < 0 ? 0.42 : -0.42), 3.4, 0.9)
       mesh.castShadow = true
       spot.add(mesh)
@@ -252,7 +413,7 @@ export function createWaypoints() {
         at: new Vector3(STOPS.tent.at.x + x, 0, STOPS.tent.at.z),
       })
     })
-    // the line of lanterns, from one pole to the other across the front
+    // the line of lanterns, from one pole to the other across the front: half a coconut over each
     const COUNT = 9
     const hang = (t: number) =>
       new Vector3(mix(-2.6, 2.6, t), 3.28 - 0.62 * Math.sin(Math.PI * t), 0)
@@ -266,9 +427,14 @@ export function createWaypoints() {
     for (let i = 0; i < COUNT; i++) {
       const at = hang((i + 0.5) / COUNT)
       line
-        .add(dark, new CylinderGeometry(0.035, 0.05, 0.035, 8), [at.x, at.y - 0.05, 0])
-        .add(lamp, new SphereGeometry(0.066, 10, 8).scale(1, 1.2, 1), [at.x, at.y - 0.13, 0])
-      lit.push(at.clone().setY(at.y - 0.13))
+        .rod(rope, [at.x, at.y, 0], [at.x, at.y - 0.07, 0], 0.006, 4)
+        .add(husk, new SphereGeometry(0.085, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), [
+          at.x,
+          at.y - 0.145,
+          0,
+        ])
+        .add(lamp, new SphereGeometry(0.056, 10, 8), [at.x, at.y - 0.16, 0])
+      lit.push(at.clone().setY(at.y - 0.17))
     }
     line.build(string)
     // hung from its ends, so that it can swing about them
@@ -285,6 +451,17 @@ export function createWaypoints() {
     )
     string.add(bulbs)
     spot.add(string)
+
+    place.updateWorldMatrix(true, true)
+    wicks = createFlames(
+      Array.from({ length: 5 }, (_, i) => {
+        const a = (i / 5) * Math.PI * 2 + 0.4
+        const at = LIT_AT.clone().add(V(Math.cos(a) * 0.15, 0.85, Math.sin(a) * 0.15))
+        return { at: spot.localToWorld(at), size: 0.085, litAt: 0 }
+      }),
+      { time, now: burning, thin, bloom: 0.42 },
+    )
+    tent.add(place, grown(leaves, green, spot), ...wicks.parts)
   }
 
   group.add(desk, award, tent)
@@ -298,7 +475,12 @@ export function createWaypoints() {
 
   return {
     group,
-    update(s: number, far: number, time: number) {
+    /* On a tall narrow screen the desk passes right under the lens, and its roof would hide both it
+       and him: there it does without. */
+    fit(narrow: number) {
+      for (const part of roof) part.visible = narrow < 0.4
+    },
+    update(s: number, eye: Vector3, near: number, far: number, time: number) {
       desk.visible = inView(STOPS.desk, s, far)
       award.visible = inView(STOPS.star, s, far)
       tent.visible = inView(STOPS.tent, s, far)
@@ -325,6 +507,7 @@ export function createWaypoints() {
         halo.material.opacity = lit * halfLit * (0.92 + 0.08 * Math.sin(time * 2.1))
       }
       if (tent.visible) {
+        thin.value = smooth(near, far, eye.distanceTo(STOPS.tent.at))
         for (const { mesh, rest, at } of flags) {
           const blow = wind.value * gustAt(at.x, at.z, time)
           const p = mesh.geometry.attributes.position as BufferAttribute
@@ -343,12 +526,19 @@ export function createWaypoints() {
     },
     paint(p: Palette, isDark: boolean) {
       timber.color.set(p.timber)
-      metal.color.set(p.rock)
       dark.color.set(p.boots)
       paper.color.set(p.uniform)
       rope.color.set(p.rope)
-      canvas.color.set(p.canvas)
-      cloth.color.set(p.banner)
+      bark.color.set(p.timber)
+      cutWood.color.set(p.willow)
+      cane.color.set(p.cane)
+      mat.color.set(p.cane).multiplyScalar(1.15)
+      husk.color.set(p.timber).multiplyScalar(0.9)
+      gilt.color.set(p.gold)
+      indigo.color.set(p.banner)
+      madder.color.set(p.warm).multiplyScalar(0.62)
+      turmeric.color.set(p.gold).multiplyScalar(0.8)
+      wicks.paint(p, isDark)
       stone.color.set(p.stone)
       moss.value.set(p.moss)
       lamp.color.set(p.glow)
