@@ -3,6 +3,7 @@
 
 import { air, breathe } from './air'
 import {
+  ACESFilmicToneMapping,
   AdditiveBlending,
   BufferGeometry,
   CircleGeometry,
@@ -42,6 +43,7 @@ import { palettes, type Palette } from './palette'
 import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
 import { createRobot } from './robot'
+import { createSky } from './sky'
 import { sightAt } from './stops'
 import { loadSurfaces } from './surfaces'
 import { createTraveller } from './traveller'
@@ -70,6 +72,9 @@ export async function createJourneyWorld(
   const sharpest = Math.min(window.devicePixelRatio, heavy ? 1.75 : 1.5)
   renderer.setPixelRatio(sharpest)
   renderer.shadowMap.enabled = true
+  // bright and dark both keep their shape, as they do on film
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1
 
   const scene = new Scene()
   const sky = new Color()
@@ -78,7 +83,6 @@ export async function createJourneyWorld(
   scene.fog = fog
   const camera = new PerspectiveCamera(32, 1, 0.1, 760)
 
-  // morning sun from beyond the castle, so shadows run back toward the reader
   const sun = new DirectionalLight()
   sun.castShadow = true
   sun.shadow.mapSize.setScalar(heavy ? 1536 : 1024)
@@ -93,7 +97,7 @@ export async function createJourneyWorld(
     near: 1,
     far: 120,
   })
-  const SUN_FROM = new Vector3(31, 42, -19)
+  const sunWay = air.uSunWay.value // where it stands: sky.ts moves it through the day
   const fill = new HemisphereLight()
   // by night one small warm light keeps the traveller company: the gate's eyes, the robot's, and
   // from graduation on the lantern they carry
@@ -102,7 +106,7 @@ export async function createJourneyWorld(
 
   const shared = { time: { value: 0 } }
   const green = foliage(shared.time)
-  const landscape = await createLandscape(renderer, green, shared.time, heavy, pause)
+  const landscape = await createLandscape(renderer, green, heavy, pause)
   const castle = createCastle(shared.time, heavy)
   const ridges = createRidges()
   const gateway = createGateway(green)
@@ -113,10 +117,12 @@ export async function createJourneyWorld(
   const keepsakes = createKeepsakes(),
     waypoints = createWaypoints(),
     helpers = createHelpers()
-  const weather = createWeather(heavy, SUN_FROM)
+  const weather = createWeather(heavy, sunWay)
+  const heavens = createSky()
   const creatures = createCreatures()
   const debris = createDebris(heavy)
   scene.add(
+    heavens.dome,
     ridges.group,
     landscape.group,
     castle.group,
@@ -189,7 +195,7 @@ export async function createJourneyWorld(
     upright = new Vector3(),
     beam = new Vector3()
   const aimSun = (walker: Vector3) => {
-    beam.copy(SUN_FROM).normalize()
+    beam.copy(sunWay)
     level.crossVectors(up, beam).normalize()
     upright.crossVectors(beam, level)
     const target = sun.target.position.copy(walker)
@@ -198,7 +204,7 @@ export async function createJourneyWorld(
       const along = target.dot(axis)
       target.addScaledVector(axis, Math.round(along / grain) * grain - along)
     }
-    sun.position.copy(target).add(SUN_FROM)
+    sun.position.copy(target).addScaledVector(sunWay, 58)
   }
 
   const cloud = new Color()
@@ -254,9 +260,9 @@ export async function createJourneyWorld(
 
     roadPoint(s, 0, at)
     ridges.group.position.copy(at)
+    green.veil.value = heavens.update(moment, dark, mood.sky, sunWay)
     aimSun(at)
-    air.uSunWay.value.copy(SUN_FROM).normalize()
-    if (draw) landscape.update(camera, frame.far, sun.target.position, reach, mood.rain)
+    if (draw) landscape.update(camera, frame, sun.target.position, reach, mood.rain)
 
     /* ---------- light and weather ---------- */
     weather.update(mood, at, eye, time, dt)
@@ -355,8 +361,6 @@ export async function createJourneyWorld(
     setTheme(isDark: boolean) {
       dark = isDark
       const p = (palette = dark ? palettes.dark : palettes.light)
-      // the moon stands to the right of the castle, where the night sky shows it
-      SUN_FROM.set(31, 42, dark ? 15 : -19)
       cloud.set(dark ? '#5d8593' : '#eef6ee')
       ember.visible = dark
       ember.color.set(p.glow)

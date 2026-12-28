@@ -161,21 +161,23 @@ export class Plant {
     sway = 0.5,
     sprays = 30,
   ) {
-    const heart = new IcosahedronGeometry(r * 0.6, 0).attributes.position
+    const cell: Leaf = seed % 2 ? 'broad' : 'fine'
+    const heart = new IcosahedronGeometry(r * 0.62, 0).attributes.position
+    const inside = [on(cell, 0.22, 0.25), on(cell, 0.78, 0.3), on(cell, 0.5, 0.8)]
     for (let i = 0; i < heart.count; i += 3) {
       const t = [0, 1, 2].map((k) =>
         V(heart.getX(i + k), heart.getY(i + k) * squash, heart.getZ(i + k)),
       )
-      const s = t.map((v) => mix(0.26, 0.46, (v.y / r + 1) / 2))
+      const s = t.map((v) => mix(0.2, 0.42, (v.y / r + 1) / 2))
       this.tri(
         t.map((v) => v.add(c)),
         colour,
         s,
         [sway * 0.6, sway * 0.6, sway * 0.6],
         0.25,
+        inside,
       )
     }
-    const cell: Leaf = seed % 2 ? 'broad' : 'fine'
     for (let i = 0; i < sprays; i++) {
       // evenly over the sphere, less along the underside
       const y = 1 - ((i + 0.5) / sprays) * 1.72,
@@ -327,18 +329,35 @@ export class Plant {
         this.tri([p, q, r], '#55602f', [1, 1, 1], [s0, s1, s0])
         this.tri([r, q, s], '#55602f', [1, 1, 1], [s0, s1, s1])
       }
-      const y = rnd(seed + k) * 6.3
-      this.spray(
-        a.clone().lerp(b, 0.6),
-        V(Math.cos(y), 0.35, Math.sin(y)).normalize(),
-        mix(0.36, 0.62, rnd(seed * 1.3 + k)),
-        y,
-        '#6f963c',
-        mix(0.8, 1.1, rnd(k + seed)),
-        s1,
-        V(Math.cos(y) * 0.5, 0.86, Math.sin(y) * 0.5),
-        'fine',
-      )
+      // leaves by twos and threes, hanging from their stalks
+      for (let i = 0; i < 4; i++) {
+        const y = rnd(seed * 1.7 + k * 5 + i) * 6.3,
+          size = mix(0.16, 0.3, rnd(seed * 1.3 + k * 3 + i))
+        const out = V(Math.cos(y), 0, Math.sin(y))
+        const at = a.clone().lerp(b, (i + rnd(k + i)) / 4)
+        const tip = at.clone().addScaledVector(out, size * 0.72)
+        tip.y -= size * 0.8
+        const side = V(-out.z, 0, out.x).multiplyScalar(size * 0.4)
+        const p = [at.clone().sub(side), at.clone().add(side), tip.clone().add(side), tip.sub(side)]
+        const uv = [on('blade', 0, 0), on('blade', 1, 0), on('blade', 1, 1), on('blade', 0, 1)]
+        const lit = V(out.x * 0.6, 0.8, out.z * 0.6),
+          tone = mix(0.75, 1.15, rnd(k * 3 + i + seed))
+        this.beat = rnd(seed + k * 7 + i)
+        for (const f of [
+          [0, 1, 2],
+          [0, 2, 3],
+        ])
+          this.tri(
+            f.map((n) => p[n]),
+            GREENS[(k + i) % GREENS.length],
+            [tone, tone, tone],
+            f.map((n) => s1 + (n > 1 ? 0.25 : 0)),
+            0,
+            f.map((n) => uv[n]),
+            [lit, lit, lit],
+          )
+        this.beat = 0
+      }
       a = b
     }
   }
@@ -381,20 +400,36 @@ export function canopyTree(seed: number, height: number, sprays: number) {
       grain[1],
     ])
   }
-  const crown = 8
-  for (let i = 0; i < crown; i++) {
-    const a = around(i, crown, seed + 20)
-    const inner = i < 2
-    const reach = inner ? 0.7 : mix(2, 3.5, rnd(seed + i * 3))
-    const c = up(1).add(
-      V(Math.cos(a) * reach, inner ? 0.7 : mix(-1.5, 0.3, rnd(seed + i * 5)), Math.sin(a) * reach),
+  /* Limbs leave the trunk one above another and spread, each carrying its leaves in two or three
+     masses at the end of it; the last goes straight on up. */
+  const limbs = 6
+  const leafy = (c: Vector3, r: number, id: number) =>
+    p.clump(c, r, 0.62, GREENS[(id + seed) % GREENS.length], seed * 31 + id * 7, 0.5, sprays)
+  for (let i = 0; i < limbs; i++) {
+    const a = around(i, limbs, seed + 20)
+    const from = mix(0.6, 0.86, i / limbs)
+    const reach = mix(3.6, 2.5, i / limbs) * mix(0.8, 1.2, rnd(seed + i * 3))
+    const rise = mix(1.6, 2.8, rnd(seed + i * 5)) + (1 - from) * height * 0.32
+    const out = V(Math.cos(a), 0, Math.sin(a))
+    const elbow = up(from).addScaledVector(out, reach * 0.55)
+    elbow.y += rise * 0.35
+    const end = up(from).addScaledVector(out, reach)
+    end.y += rise
+    p.stem([up(from - 0.03), elbow, end], [0.15, 0.1, 0.05], 5, tone)
+    leafy(end, mix(1.35, 2, rnd(seed + i * 7)), i)
+    const aside = V(-out.z, 0, out.x).multiplyScalar(rnd(seed + i * 9) > 0.5 ? 1.5 : -1.5)
+    leafy(
+      elbow
+        .clone()
+        .add(aside)
+        .add(V(0, 0.9, 0)),
+      mix(0.95, 1.45, rnd(seed + i * 11)),
+      i + 9,
     )
-    const r = mix(1.6, 2.5, rnd(seed + i * 7))
-    p.clump(c, r, 0.7, GREENS[(i + seed) % GREENS.length], seed * 31 + i * 7, 0.5, sprays)
-    if (!inner) p.stem([up(0.8), c], [0.14, 0.06], 5, tone)
-    if (!inner && i % 2)
-      p.vine(c.clone().add(V(0, -r * 0.35, 0)), mix(2, 5, rnd(i + seed * 2)), seed + i)
+    if (i % 2) p.vine(end.clone().add(V(0, -0.5, 0)), mix(2, 5, rnd(i + seed * 2)), seed + i)
   }
+  leafy(up(1).add(V(0.3, 0.9, 0)), 2.1, 20)
+  leafy(up(1).add(V(-0.9, 2, 0.6)), 1.5, 21)
   return p.build()
 }
 
@@ -636,6 +671,8 @@ const VERTEX = `
   uniform vec3 fogColor;
   uniform vec3 uTint;
   uniform float uLast;
+  uniform float uPale;
+  uniform float uVeil;
   #if NUM_DIR_LIGHT_SHADOWS > 0
     uniform mat4 directionalShadowMatrix[NUM_DIR_LIGHT_SHADOWS];
   #endif
@@ -663,8 +700,8 @@ const VERTEX = `
     /* Plants come up out of the mist as it thins around them: the castle's hill stands beyond it in
        a haze of its own, and fully misted trees would show against that as pale cut-outs. They
        fade, and never change size; and fade again just before they would touch the lens, and where
-       a flat picture of themselves takes over. */
-    float shown = (1.0 - smoothstep(0.72, 0.995, mist)) * smoothstep(0.35, 1.5, away);
+       a flat picture of themselves takes over. Where mist hides the sky as well there is no need. */
+    float shown = max(uVeil, 1.0 - smoothstep(0.72, 0.995, mist)) * smoothstep(0.35, 1.5, away);
     float off = distance(cameraPosition, instanceMatrix[3].xyz);
     shown *= 1.0 - smoothstep(uLast * 0.84, uLast, off);
     if (off > uLast + 1.0) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
@@ -672,8 +709,10 @@ const VERTEX = `
     vec3 facing = normalize(mat3(viewMatrix) * mat3(modelMatrix) * turned * normal);
     vec3 looking = mat3(viewMatrix) * way;
     bool leafy = uv.x < 1.5;
+    // by moonlight there is little colour to be seen in them
+    vec3 own = mix(color, vec3(dot(color, vec3(0.3, 0.6, 0.1))), uPale);
     // leaves show their paler side as a gust goes through
-    vec3 tint = uTint * color * RECIPROCAL_PI * (1.0 + 0.3 * (gust - 0.4) * flex.x * min(uWind, 1.6));
+    vec3 tint = uTint * own * RECIPROCAL_PI * (1.0 + 0.3 * (gust - 0.4) * flex.x * min(uWind, 1.6));
     #ifdef USE_INSTANCING_COLOR
       if (leafy) tint *= instanceColor;
     #endif
@@ -690,7 +729,7 @@ const VERTEX = `
       vSkylit += pointLights[0].color * wrapped(dot(facing, lamp / gap))
         * pow2(saturate(1.0 - pow4(out_))) / max(pow(gap, pointLights[0].decay), 0.01);
     #endif
-    vSkylit *= tint;
+    vSkylit *= tint * (leafy ? 1.25 : 1.0);
     vSunlit = vec3(0.0);
     vShade = vec4(0.5, 0.5, 0.5, shown);
     #if NUM_DIR_LIGHTS > 0
@@ -758,9 +797,12 @@ const SHADOW_FRAGMENT = `
   }`
 
 /* What everything green is drawn with, and what casts its shadow. `dress` makes a material for
-   plants that are drawn to `last` metres and no further; `tint` is the light laid over them all. */
+   plants that are drawn to `last` metres and no further; `tint` is the light laid over them all,
+   `pale` how far their colour is lost to the dark, `veil` how much of the sky is mist. */
 export function foliage(time: { value: number }) {
-  const tint = { value: new Color() }
+  const tint = { value: new Color() },
+    pale = { value: 0 },
+    veil = { value: 0 }
   const dress = (last = 9999) =>
     new ShaderMaterial({
       ...COVERED,
@@ -774,6 +816,8 @@ export function foliage(time: { value: number }) {
         uTime: time,
         uWind: wind,
         uTint: tint,
+        uPale: pale,
+        uVeil: veil,
         uLast: { value: last },
         uLeaves: surfaces.leaves,
         uBark: surfaces.bark,
@@ -787,7 +831,7 @@ export function foliage(time: { value: number }) {
     vertexShader: SHADOW_VERTEX,
     fragmentShader: SHADOW_FRAGMENT,
   })
-  return { tint, dress, shadow }
+  return { time, tint, pale, veil, dress, shadow }
 }
 export type Green = ReturnType<typeof foliage>
 

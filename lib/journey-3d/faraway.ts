@@ -25,7 +25,7 @@ import {
   type WebGLRenderer,
 } from 'three'
 import { AIR_GLSL, air } from './air'
-import { COVER, COVERED, LEAFLIGHT, LIGHTS } from './foliage'
+import { COVER, COVERED, LEAFLIGHT, LIGHTS, type Green } from './foliage'
 import { BRIGHT } from './leaves'
 import { EVEN, surfaces } from './surfaces'
 import { WIND_GLSL, wind } from './wind'
@@ -209,6 +209,7 @@ const FRAGMENT = `
   #include <common>
   ${LIGHTS}
   uniform sampler2D uColour, uShape;
+  uniform float uPale;
   varying vec2 vAt;
   varying vec3 vTone;
   varying vec3 vSunWay;
@@ -219,17 +220,24 @@ const FRAGMENT = `
   ${LEAFLIGHT}
   void main() {
     vec4 skin = texture2D(uColour, vAt);
-    float a = cover(skin.a, vAt, 0.0, vShown);
-    if (a < 0.1) discard;
+    #ifdef FAINT
+      float a = smoothstep(0.2, 0.6, skin.a) * vShown;
+      if (a < 0.01) discard;
+    #else
+      float a = cover(skin.a, vAt, 0.0, vShown);
+      if (a < 0.1) discard;
+    #endif
     vec3 facing = texture2D(uShape, vAt).xyz * 2.0 - 1.0;
     vec3 light = ambientLightColor;
     #if NUM_HEMI_LIGHTS > 0
-      light += mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, facing.y * 0.5 + 0.5);
+      light += 1.25 * mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, facing.y * 0.5 + 0.5);
     #endif
     #if NUM_DIR_LIGHTS > 0
       light += directionalLights[0].color * (wrapped(dot(facing, vSunWay)) + vThrough);
     #endif
-    gl_FragColor = vec4(skin.rgb * skin.rgb * 1.6667 * vTone * light, a);
+    vec3 own = skin.rgb * skin.rgb * 1.6667;
+    own = mix(own, vec3(dot(own, vec3(0.3, 0.6, 0.1))), uPale);
+    gl_FragColor = vec4(own * vTone * light, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     gl_FragColor.rgb = mix(gl_FragColor.rgb, vAir.rgb, vAir.a);
@@ -238,50 +246,70 @@ const FRAGMENT = `
 export function createFaraway(
   renderer: WebGLRenderer,
   trees: BufferGeometry[],
-  {
-    time,
-    tint,
-    most,
-    heavy,
-  }: { time: { value: number }; tint: { value: Color }; most: number; heavy: boolean },
+  { green, most, heavy }: { green: Green; most: number; heavy: boolean },
 ) {
   const { colour, shape, pictures } = take(renderer, trees, heavy ? 2048 : 1024)
   const card = new PlaneGeometry(1, 1, 1, 3).translate(0, 0.5, 0)
-  const geometry = new InstancedBufferGeometry()
-  geometry.index = card.index
-  geometry.setAttribute('position', card.attributes.position)
-  const stand = new InstancedBufferAttribute(new Float32Array(most * 4), 4),
-    tone = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
-  for (const one of [stand, tone]) one.setUsage(DynamicDrawUsage)
-  geometry.setAttribute('stand', stand)
-  geometry.setAttribute('tone', tone)
   const count = pictures.length
-  const material = new ShaderMaterial({
-    ...COVERED,
-    lights: true,
-    fog: true,
-    uniforms: {
-      ...UniformsUtils.clone(UniformsLib.lights),
-      ...UniformsUtils.clone(UniformsLib.fog),
-      ...air,
-      uTime: time,
-      uWind: wind,
-      uTint: tint,
-      uFrom: { value: FLAT_FROM },
-      uColour: { value: colour.texture },
-      uShape: { value: shape.texture },
-      uCells: { value: pictures.map(({ cell }) => cell) },
-      uSizes: { value: pictures.flatMap(({ wide, tall, foot }) => [wide, tall, foot]) },
-    },
-    vertexShader: VERTEX.replaceAll('COUNT', String(count)),
-    fragmentShader: FRAGMENT,
-  })
-  const mesh = new Mesh(geometry, material)
-  mesh.frustumCulled = false
+  const uniforms = {
+    ...UniformsUtils.clone(UniformsLib.lights),
+    ...UniformsUtils.clone(UniformsLib.fog),
+    ...air,
+    uTime: green.time,
+    uWind: wind,
+    uTint: green.tint,
+    uPale: green.pale,
+    uFrom: { value: FLAT_FROM },
+    uColour: { value: colour.texture },
+    uShape: { value: shape.texture },
+    uCells: { value: pictures.map(({ cell }) => cell) },
+    uSizes: { value: pictures.flatMap(({ wide, tall, foot }) => [wide, tall, foot]) },
+  }
   const group = new Group()
-  group.add(mesh)
+  /* One set of flat trees, gathered afresh whenever the lens has moved. */
+  const crowd = (faint: boolean) => {
+    const geometry = new InstancedBufferGeometry()
+    geometry.index = card.index
+    geometry.setAttribute('position', card.attributes.position)
+    const stand = new InstancedBufferAttribute(new Float32Array(most * 4), 4),
+      tone = new InstancedBufferAttribute(new Float32Array(most * 4), 4)
+    for (const one of [stand, tone]) one.setUsage(DynamicDrawUsage)
+    geometry.setAttribute('stand', stand)
+    geometry.setAttribute('tone', tone)
+    const material = new ShaderMaterial({
+      ...(faint ? { transparent: true, depthWrite: false, side: DoubleSide } : COVERED),
+      defines: faint ? { FAINT: '' } : {},
+      lights: true,
+      fog: true,
+      uniforms,
+      vertexShader: VERTEX.replaceAll('COUNT', String(count)),
+      fragmentShader: FRAGMENT,
+    })
+    const mesh = new Mesh(geometry, material)
+    mesh.frustumCulled = false
+    if (faint) mesh.renderOrder = -5
+    group.add(mesh)
+    return (list: Seen[]) => {
+      list.forEach(({ from, at }, i) => {
+        for (let k = 0; k < 4; k++) {
+          stand.array[i * 4 + k] = from[at + k]
+          tone.array[i * 4 + k] = from[at + 4 + k]
+        }
+      })
+      geometry.instanceCount = list.length
+      mesh.visible = list.length > 0
+      for (const one of [stand, tone]) {
+        one.clearUpdateRanges()
+        one.addUpdateRange(0, list.length * 4)
+        one.needsUpdate = true
+      }
+    }
+  }
+  /* The ones going into the mist are let through to whatever is behind them, so those are drawn
+     last and furthest first; the rest are solid, and drawn nearest first. */
+  const solid = crowd(false),
+    faint = crowd(true)
 
-  /* Gathered afresh whenever the lens has moved, then drawn nearest first. */
   type Seen = { off: number; from: Float32Array; at: number }
   const seen: Seen[] = []
   let n = 0
@@ -298,21 +326,13 @@ export function createFaraway(
       one.from = from
       one.at = at
     },
-    show() {
+    show(near: number, far: number) {
       const list = seen.slice(0, n).sort((a, b) => a.off - b.off)
-      list.forEach(({ from, at }, i) => {
-        for (let k = 0; k < 4; k++) {
-          stand.array[i * 4 + k] = from[at + k]
-          tone.array[i * 4 + k] = from[at + 4 + k]
-        }
-      })
-      geometry.instanceCount = n
-      mesh.visible = n > 0
-      for (const one of [stand, tone]) {
-        one.clearUpdateRanges()
-        one.addUpdateRange(0, n * 4)
-        one.needsUpdate = true
-      }
+      const misty = near + (far - near) * 0.6
+      let k = list.findIndex(({ off }) => off > misty)
+      if (k < 0) k = n
+      solid(list.slice(0, k))
+      faint(list.slice(k).reverse())
     },
     dispose() {
       colour.dispose()

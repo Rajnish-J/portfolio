@@ -43,7 +43,7 @@ import {
   walkY,
   xAt,
 } from './path'
-import { flowing, mossy, sagging } from './shader'
+import { flowing, grained, mossy, sagging } from './shader'
 import { Masonry } from './stonework'
 import { ribbon, softDisc } from './water'
 
@@ -62,6 +62,8 @@ export function createBridge(time: { value: number }) {
     posts = new MeshLambertMaterial({ flatShading: true })
   sagging(timber)
   sagging(rope)
+  grained(timber, { size: 0.9 })
+  grained(posts, { size: 0.9 })
 
   /* ---------- deck ---------- */
   const PLANKS = 60

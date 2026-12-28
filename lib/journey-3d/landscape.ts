@@ -89,7 +89,7 @@ const many = (n: number, make: (seed: number) => BufferGeometry) =>
 
 const KINDS: Kind[] = [
   {
-    grow: [11, 13.5, 16].map((h) => (seed, heavy) => canopyTree(seed, h, heavy ? 24 : 18)),
+    grow: [11, 13.5, 16].map((h) => (seed, heavy) => canopyTree(seed, h, heavy ? 17 : 12)),
     count: 900,
     layer: 'canopy',
     verge: 0,
@@ -226,7 +226,6 @@ const EYE_BACK = 40 // about how far off a tree is when its picture gives way to
 export async function createLandscape(
   renderer: WebGLRenderer,
   green: Green,
-  time: { value: number },
   heavy: boolean,
   breathe: () => Promise<unknown>,
 ) {
@@ -320,7 +319,7 @@ export async function createLandscape(
   }
 
   const trees = sown.filter(({ kind }) => kind.layer !== 'floor').flatMap(({ grown }) => grown)
-  const away = createFaraway(renderer, trees, { time, tint: green.tint, most: 900, heavy })
+  const away = createFaraway(renderer, trees, { green, most: 900, heavy })
   group.add(away.group)
   await breathe()
   const stands = sown.flatMap(({ kind, grown, lists }) =>
@@ -407,7 +406,13 @@ export async function createLandscape(
   return {
     group,
     /* Find what is in the picture, and what casts a shadow within `span` metres of `sun`. */
-    update(camera: PerspectiveCamera, far: number, sun: Vector3, span: number, rain: number) {
+    update(
+      camera: PerspectiveCamera,
+      { near, far }: { near: number; far: number },
+      sun: Vector3,
+      span: number,
+      rain: number,
+    ) {
       const eye = camera.position
       ground.update(rain)
       heapsOf.forEach((one) => {
@@ -438,10 +443,10 @@ export async function createLandscape(
       frustum.setFromProjectionMatrix(
         whole.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       )
-      const view: View = { eye, frustum, far }
+      const view: View = { eye, frustum, near, far }
       away.clear()
       stands.forEach((one) => one.look(view))
-      away.show()
+      away.show(near, far)
     },
     /* Draw small plants only to this share of the usual distance, drawing in a little at a time. */
     thin(share: number) {
@@ -454,6 +459,7 @@ export async function createLandscape(
     paint(p: Palette) {
       ground.paint(p)
       green.tint.value.set(p.leaf)
+      green.pale.value = p.pale
       rockMaterial.color.set(p.rock)
     },
     dispose() {

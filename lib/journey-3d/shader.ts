@@ -3,6 +3,7 @@
 
 import type { Material, WebGLProgramParametersWithUniforms } from 'three'
 import { BRIDGE_HALF, X_BRIDGE, sag } from './path'
+import { EVEN, surfaces } from './surfaces'
 
 export function patch(
   material: Material,
@@ -36,40 +37,130 @@ export const WORLD = `
   #endif
   placed = modelMatrix * placed;`
 
-/* Moss on whatever faces the sky, creeping down the sides in patches. */
-export function mossy(material: Material, moss: { value: unknown }) {
-  patch(material, 'mossy', (shader) => {
+/* Dresses a surface in a photograph laid on it from three sides, whichever each part of it faces,
+   by where it stands in the world: no two blocks show the same piece, and nothing needs mapping.
+   Expects `vAt` and `vFace`; gives `skin`, `bent` (which way it leans) and `deep` (0 in the
+   hollows, 1 on what stands proud). */
+const LAID = (size: number, lean: number) => `
+  vec3 sides = pow(abs(normalize(vFace)), vec3(5.0));
+  sides /= sides.x + sides.y + sides.z;
+  vec3 spot = vAt / ${size.toFixed(2)};
+  vec3 dx = dFdx(spot), dy = dFdy(spot);
+  vec3 skin = vec3(0.0), bent = vec3(0.0);
+  float deep = 0.0;
+  if (sides.x > 0.02) {
+    skin += sides.x * textureGrad(uSkin, spot.zy, dx.zy, dy.zy).rgb;
+    vec3 n = textureGrad(uSkinN, spot.zy, dx.zy, dy.zy).xyz;
+    bent += sides.x * vec3(0.0, n.y - 0.5, n.x - 0.5);
+    deep += sides.x * n.z;
+  }
+  if (sides.y > 0.02) {
+    skin += sides.y * textureGrad(uSkin, spot.xz, dx.xz, dy.xz).rgb;
+    vec3 n = textureGrad(uSkinN, spot.xz, dx.xz, dy.xz).xyz;
+    bent += sides.y * vec3(n.x - 0.5, 0.0, n.y - 0.5);
+    deep += sides.y * n.z;
+  }
+  if (sides.z > 0.02) {
+    skin += sides.z * textureGrad(uSkin, spot.xy, dx.xy, dy.xy).rgb;
+    vec3 n = textureGrad(uSkinN, spot.xy, dx.xy, dy.xy).xyz;
+    bent += sides.z * vec3(n.x - 0.5, n.y - 0.5, 0.0);
+    deep += sides.z * n.z;
+  }
+  bent *= ${(lean * 2).toFixed(2)};`
+
+/* Old stone: a photograph of it, with moss on whatever faces the sky and creeping down the sides
+   in patches, thickest in the hollows. */
+export function mossy(
+  material: Material,
+  moss: { value: unknown },
+  {
+    of = 'stone',
+    size = 2.4,
+    lean = 1,
+  }: { of?: 'stone' | 'wall' | 'rock'; size?: number; lean?: number } = {},
+) {
+  patch(material, `mossy${of}${size}${lean}`, (shader) => {
     shader.uniforms.uMoss = moss
+    shader.uniforms.uGrain = surfaces.grain
+    shader.uniforms.uSkin = surfaces[of]
+    shader.uniforms.uSkinN = surfaces[`${of}-n`]
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vMossAt;\nvarying float vSky;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        { ${WORLD} vMossAt = placed.xyz; 
+        { ${WORLD} vAt = placed.xyz;
           vec3 facing = normal;
           #ifdef USE_INSTANCING
             facing = mat3(instanceMatrix) * facing;
           #endif
-          vSky = normalize(mat3(modelMatrix) * facing).y; }`,
+          vFace = mat3(modelMatrix) * facing; }`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-        varying vec3 vMossAt;
-        varying float vSky;
+        varying vec3 vAt;
+        varying vec3 vFace;
         uniform vec3 uMoss;
-        ${grainGLSL('moss')}`,
+        uniform sampler2D uGrain, uSkin, uSkinN;`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec2 face = vec2(vMossAt.x + vMossAt.z, vMossAt.y);
-        float pits = mossGrain(face * 7.0) * 0.6 + mossGrain(face * 19.0) * 0.4;
-        diffuseColor.rgb *= 0.82 + 0.34 * pits;
-        float creep = mossGrain(face * vec2(1.3, 0.55)) * 0.65 + mossGrain(face * 4.0) * 0.35;
-        float grown = smoothstep(0.5, 0.78, creep + vSky * 0.55);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uMoss * (0.8 + 0.5 * pits), grown * 0.72);`,
+        ${LAID(size, lean)}
+        vec4 spread = texture2D(uGrain, vec2(vAt.x + vAt.z, vAt.y * 0.62) / 13.0);
+        float grown = smoothstep(0.5, 0.74, spread.r * 0.5 + spread.a * 0.3 + (0.5 - deep) * 0.35
+          + normalize(vFace).y * 0.42 + 0.06);
+        // where rain has run down it for longest
+        float stained = smoothstep(0.35, 0.75, texture2D(uGrain, vec2((vAt.x + vAt.z) / 5.0, vAt.y / 47.0)).g);
+        diffuseColor.rgb *= skin * ${EVEN.toFixed(1)} * mix(1.08, 0.72, stained);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uMoss * (0.5 + skin.g * 2.6) * (0.75 + 0.5 * spread.b), grown * 0.86);`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        'normal = normalize(normal + mat3(viewMatrix) * bent * (1.0 - 0.45 * grown));',
+      )
+  })
+}
+
+/* Wood, cloth and leather have a grain of their own: a photograph wrapped round each thing as it
+   was made, so that it goes along with whatever moves. */
+export function grained(
+  material: Material,
+  {
+    of = 'bark',
+    size = 1,
+    strength = 1,
+  }: { of?: 'bark' | 'wall'; size?: number; strength?: number } = {},
+) {
+  patch(material, `grained${of}${size}${strength}`, (shader) => {
+    shader.uniforms.uSkin = surfaces[of]
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vAt = position;
+        vFace = normal;
+        #ifdef USE_INSTANCING
+          vAt = (instanceMatrix * vec4(position, 1.0)).xyz;
+          vFace = mat3(instanceMatrix) * normal;
+        #endif`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;\nuniform sampler2D uSkin;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        { vec3 sides = abs(normalize(vFace));
+          // the grain runs along the longest way of whatever it is on: up it, or down the road
+          vec2 on = sides.y > max(sides.x, sides.z) ? vAt.zx : sides.x > sides.z ? vAt.zy : vAt.xy;
+          vec3 skin = texture2D(uSkin, on / ${size.toFixed(2)}).rgb * ${EVEN.toFixed(1)};
+          diffuseColor.rgb *= mix(vec3(1.0), skin, ${strength.toFixed(2)}); }`,
       )
   })
 }

@@ -5,7 +5,7 @@
 
 import { mix } from './path'
 
-export const BRIGHT = 1.65
+export const BRIGHT = 2.15
 
 /* As left, top, right, bottom in 0..1. */
 type Cell = readonly [number, number, number, number]

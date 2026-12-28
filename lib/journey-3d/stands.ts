@@ -18,7 +18,7 @@ import { FLAT_FROM, SOLID_TO } from './faraway'
 import { casting, type Green } from './foliage'
 
 export type Planted = { at: Vector3; yaw: number; size: number; hue: Color }
-export type View = { eye: Vector3; frustum: Frustum; far: number }
+export type View = { eye: Vector3; frustum: Frustum; near: number; far: number }
 
 const SLACK = 1.4 // metres the lens may move or swing past before anything is looked at again
 const UP = new Vector3(0, 1, 0)
