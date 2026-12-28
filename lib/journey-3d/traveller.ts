@@ -354,7 +354,8 @@ export function createTraveller() {
     still = 1, // seconds since last movement
     hipY = NaN,
     walking = false,
-    started = false
+    started = false,
+    wind = 1
   let stage = stageAt(0),
     size = stage.size,
     leg = LEG,
@@ -595,7 +596,11 @@ export function createTraveller() {
     pelvis.rotation.set(-Math.sin(cycle - 0.35) * 0.05 * moving, yaw + twist * 0.11, 0, 'YXZ')
     const breath = Math.sin(time * 1.7)
     const lean =
-      mix(0.02, 0.1, moving) + run * 0.16 + grade * mix(0.1, 0.42, moving) + crouch * 0.62
+      mix(0.02, 0.1, moving) +
+      run * 0.16 +
+      grade * mix(0.1, 0.42, moving) +
+      crouch * 0.62 +
+      (wind - 1) * 0.07
     spine.rotation.set(-pelvis.rotation.x * 0.8, -twist * 0.24, -lean, 'YXZ')
     spine.scale.set(1 + 0.012 * breath * (1 - moving), 1, 1 + 0.008 * breath * (1 - moving))
     pack.rotation.z = Math.sin(cycle * 2 + 1.2) * 0.03 * moving
@@ -753,9 +758,9 @@ export function createTraveller() {
       c.now.addScaledVector(tmp.clone().sub(c.was), 0.93)
       c.was.copy(tmp)
       const gust = 3.4 + 2.6 * Math.sin(t * 1.3) + 1.6 * Math.sin(t * 3.7 + i * 0.5)
-      c.now.x -= gust * h * h
+      c.now.x -= gust * wind * h * h
       c.now.y += (-5.2 + 1.9 * Math.sin(t * 5.1 - i * 0.9)) * h * h
-      c.now.z += (1.5 + 2.4 * Math.sin(t * 4.3 - i * 0.8)) * h * h
+      c.now.z += (1.5 + 2.4 * Math.sin(t * 4.3 - i * 0.8)) * Math.sqrt(wind) * h * h
     })
     for (let k = 0; k < 5; k++) {
       chain[0].now.copy(anchor)
@@ -800,6 +805,14 @@ export function createTraveller() {
     },
     get resting() {
       return still > 0.35
+    },
+    /* 1 is a breeze. The scarf streams in it, and a hard one has to be leaned into. */
+    set wind(amount: number) {
+      wind = amount
+    },
+    /* Where the lantern hangs. */
+    lanternAt(out: Vector3) {
+      return lantern.getWorldPosition(out)
     },
     set onPlant(fn: typeof onPlant) {
       onPlant = fn

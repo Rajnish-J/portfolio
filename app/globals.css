@@ -3102,13 +3102,14 @@ html.lenis body {
   gap: 6px;
 }
 
-/* Journey in 3D (app/journey/sample). --j3d-sky is the jungle mist, and must match `sky` in
-   lib/journey-3d/palette.ts so the canvas and the text's own mist meet without an edge. */
+/* Journey in 3D (app/journey/sample). --j3d-sky is the air of the opening scene; from there on
+   the scene sets it to match the weather (lib/journey-3d/moods.ts), so the canvas and the
+   text's own mist meet without an edge. */
 .j3d-page {
-  --j3d-sky: #dce6cc;
+  --j3d-sky: #dde7d2;
 }
 .dark .j3d-page {
-  --j3d-sky: #0f1d1a;
+  --j3d-sky: #13262a;
 }
 .j3d-page > header {
   position: absolute;

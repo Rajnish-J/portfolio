@@ -379,15 +379,19 @@ export function grass(seed: number) {
 /* Wind, and leaves that take the light the same from either side. Plants also grow up out of the
    mist as it thins around them: the castle's mountain stands beyond the fog in a haze of its own,
    and fully fogged trees would show against it as pale cut-outs. */
+export const wind = { value: 1 } // 1 is a breeze; shared by everything that grows
+
 export function asFoliage(material: MeshLambertMaterial, time: { value: number }) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time
+    shader.uniforms.uWind = wind
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
         attribute float sway;
         uniform float uTime;
+        uniform float uWind;
         uniform float fogNear;
         uniform float fogFar;`,
       )
@@ -398,7 +402,9 @@ export function asFoliage(material: MeshLambertMaterial, time: { value: number }
         float gust = sin(uTime * 0.8 - root.x * 0.15 + root.y * 0.1)
           + 0.45 * sin(uTime * 2.1 + root.x * 0.8 + root.y);
         float leaf = sin(uTime * 2.9 + position.x * 3.0 + position.z * 4.0 + root.x);
-        transformed += vec3(gust * 0.09, leaf * 0.035, gust * 0.05 + leaf * 0.03) * sway;
+        transformed += vec3(gust * 0.09, leaf * 0.035, gust * 0.05 + leaf * 0.03) * sway * uWind;
+        // past a breeze, everything leans before it
+        transformed.xy -= vec2(0.16, 0.05) * max(uWind - 1.0, 0.0) * sway;
         float away = -(modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0)).z;
         transformed *= 1.0 - smoothstep(0.66, 0.86, smoothstep(fogNear, fogFar, away));`,
       )

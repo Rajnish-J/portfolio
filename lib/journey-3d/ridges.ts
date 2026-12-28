@@ -59,16 +59,18 @@ export function createRidges() {
     group.add(mesh)
     return { material, ink }
   })
-  const sky = new Color()
+  const tone = new Color()
   return {
     group,
     paint(p: Palette) {
-      sky.set(p.sky)
-      layers.forEach(({ material, ink }) => material.color.set(p.mountain).lerp(sky, 1 - ink * 2))
+      tone.set(p.mountain)
     },
     /* Mist closes over them in the woods and the storm, and lifts on the heights. */
-    update(mist: number) {
-      layers.forEach(({ material }) => (material.opacity = mist))
+    update(mist: number, sky: Color) {
+      layers.forEach(({ material, ink }) => {
+        material.color.copy(tone).lerp(sky, 1 - ink * 2)
+        material.opacity = mist
+      })
     },
   }
 }

@@ -15,6 +15,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
+  PointLight,
   Points,
   PointsMaterial,
   Quaternion,
@@ -26,19 +27,27 @@ import {
 import { createBridge } from './bridge'
 import { applyFrame, frameAt } from './camera'
 import { createCastle } from './castle'
+import { createCreatures } from './creatures'
+import { wind } from './foliage'
 import { createGateway } from './gateway'
 import { createLandscape } from './landscape'
-import { palettes } from './palette'
-import { clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
+import { moodAt } from './moods'
+import { palettes, type Palette } from './palette'
+import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
 import { createRobot } from './robot'
 import { createTraveller } from './traveller'
+import { softDisc } from './water'
+import { createWeather } from './weather'
 
 const PRINTS = 90
 
 export type JourneyWorld = ReturnType<typeof createJourneyWorld>
 
-export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy: boolean }) {
+export function createJourneyWorld(
+  canvas: HTMLCanvasElement,
+  { heavy, onSky }: { heavy: boolean; onSky?: (colour: string) => void },
+) {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
@@ -71,7 +80,10 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   })
   const SUN_FROM = new Vector3(31, 42, -19)
   const fill = new HemisphereLight()
-  scene.add(sun, sun.target, fill)
+  // by night one small warm light keeps the traveller company: the gate's eyes, the robot's, and
+  // from graduation on the lantern they carry
+  const ember = new PointLight(0xffffff, 0, 13, 1.5)
+  scene.add(sun, sun.target, fill, ember)
 
   const shared = { time: { value: 0 } }
   const landscape = createLandscape(shared, heavy)
@@ -81,6 +93,8 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   const bridge = createBridge(shared.time)
   const traveller = createTraveller()
   const robot = createRobot(heavy)
+  const weather = createWeather(heavy, SUN_FROM)
+  const creatures = createCreatures()
   scene.add(
     ridges.group,
     landscape.group,
@@ -89,6 +103,8 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     bridge.group,
     traveller.root,
     robot.group,
+    weather.group,
+    creatures.group,
   )
 
   /* ---------- footprints ---------- */
@@ -126,18 +142,22 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   const moteAt = new Float32Array(MOTES * 3)
   const motes = new Points(
     new BufferGeometry().setAttribute('position', new Float32BufferAttribute(moteAt, 3)),
-    new PointsMaterial({ size: 0.035, transparent: true, opacity: 0.55, depthWrite: false }),
+    new PointsMaterial({ size: 0.055, map: softDisc(), transparent: true, depthWrite: false }),
   )
   motes.frustumCulled = false
   scene.add(motes)
 
+  const cloud = new Color()
   const eye = new Vector3(),
     at = new Vector3()
   let goal = 0, // story time the reader has scrolled to
     moment = -1, // eased toward it, with the same weight as the traveller
     time = 0,
     narrow = 0,
-    pointer = { x: 0, y: 0 }
+    pointer = { x: 0, y: 0 },
+    dark = false,
+    palette: Palette = palettes.light,
+    shownSky = ''
   const drift = { x: 0, y: 0 }
 
   /* One tick of the world. `draw` is off when fast-forwarding. */
@@ -145,6 +165,8 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     time += dt
     shared.time.value = time
     moment = moment < 0 ? goal : damp(moment, goal, 5, dt)
+    const mood = moodAt(moment, dark)
+    wind.value = traveller.wind = mood.wind
     const beside = robot.group.visible && robot.top.distanceTo(at) < 1.9 && robot.awake
     traveller.step(roadAt(goal), time, dt, moment, beside ? robot.top : null)
     const s = traveller.s
@@ -161,12 +183,42 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     camera.translateY(Math.sin(time * 0.5) * 0.02 - drift.y * 0.16)
     fog.near = frame.near
     fog.far = frame.far
-    ridges.update(smooth(62, 125, frame.far))
 
     roadPoint(s, 0, at)
     ridges.group.position.copy(at)
     sun.target.position.copy(at).x += 7
     sun.position.copy(sun.target.position).add(SUN_FROM)
+
+    /* ---------- light and weather ---------- */
+    weather.update(mood, at, eye, time, dt)
+    creatures.update(s, at, mood, time, dt)
+    // a stroke lights the cloud as well; everything below takes its air from the same colour
+    mood.sky.lerp(cloud, weather.flash * 0.4)
+    sky.copy(mood.sky)
+    fog.color.copy(mood.sky)
+    bridge.air(mood.sky)
+    ridges.update(smooth(62, 125, frame.far), mood.sky)
+    sun.color.copy(mood.sun)
+    sun.intensity = palette.sunPower * mood.sunPower + weather.flash * (dark ? 3.4 : 2.6)
+    fill.intensity = palette.fillPower * mood.fillPower + weather.flash * 1.1
+    motes.material.opacity = (dark ? 0.95 : 0.7) * (1 - mood.rain)
+    if (dark) {
+      if (moment < 12) roadPoint(LANDMARKS.gateway - 2.6, 0, ember.position).y += 4.6
+      else if (moment < 18.6) ember.position.copy(robot.top)
+      else {
+        // held a little off the hip, or it would burn out the shirt it hangs against
+        const lit = traveller.lanternAt(ember.position)
+        lit.set(lit.x + 0.3, lit.y + 0.3, lit.z + 0.8)
+      }
+      ember.intensity =
+        9 * smooth(3.2, 6, moment) * (1 - smooth(9, 11, moment)) +
+        2.2 * smooth(13.8, 14.8, moment) * (1 - smooth(17.6, 18.6, moment)) +
+        2.6 * smooth(23, 24.6, moment) * (0.94 + 0.06 * Math.sin(time * 7))
+    }
+    if (draw && onSky) {
+      const now = `#${sky.getHexString()}`
+      if (now !== shownSky) onSky((shownSky = now))
+    }
 
     const p = motes.geometry.attributes.position as Float32BufferAttribute
     const wrap = (v: number, size: number) => ((v % size) + size) % size
@@ -201,15 +253,17 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     setPointer(x: number, y: number) {
       pointer = { x, y }
     },
-    setTheme(dark: boolean) {
-      const p = dark ? palettes.dark : palettes.light
-      sky.set(p.sky)
-      fog.color.set(p.sky)
-      sun.color.set(p.sun)
-      sun.intensity = p.sunPower
+    setTheme(isDark: boolean) {
+      dark = isDark
+      const p = (palette = dark ? palettes.dark : palettes.light)
+      // the moon stands to the right of the castle, where the night sky shows it
+      SUN_FROM.set(31, 42, dark ? 15 : -19)
+      cloud.set(dark ? '#5d8593' : '#eef6ee')
+      ember.visible = dark
+      ember.color.set(p.glow)
       fill.color.set(p.fill)
       fill.groundColor.set(p.bounce)
-      fill.intensity = p.fillPower
+      motes.material.size = dark ? 0.085 : 0.055
       printMaterial.color.set(p.hair)
       motes.material.color.set(p.pollen)
       motes.material.blending = dark ? AdditiveBlending : 1
@@ -220,6 +274,8 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
       castle.paint(p, dark)
       traveller.paint(p)
       robot.paint(p)
+      weather.paint(dark)
+      creatures.paint(dark)
     },
     resize(width: number, height: number) {
       renderer.setSize(width, height, false)
@@ -247,6 +303,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
         })
         if (o instanceof InstancedMesh) o.dispose()
       })
+      weather.dispose()
       sun.dispose()
       renderer.dispose()
     },

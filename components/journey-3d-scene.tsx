@@ -61,7 +61,11 @@ export function Journey3dScene() {
       const { createJourneyWorld } = await import('@/lib/journey-3d/world')
       if (gone) return
       const heavy = window.matchMedia('(min-width: 801px) and (pointer: fine)').matches
-      const w = createJourneyWorld(canvas, { heavy })
+      const w = createJourneyWorld(canvas, {
+        heavy,
+        // the mist behind the words is the scene's own sky, whatever the weather is doing
+        onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
+      })
       world = w
 
       const html = document.documentElement

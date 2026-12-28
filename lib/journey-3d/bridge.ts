@@ -227,7 +227,7 @@ export function createBridge(time: { value: number }) {
   cloud.renderOrder = 3
   group.add(cloud)
 
-  const sky = new Color()
+  const spume = new Color()
   return {
     group,
     /* Weight on the deck, eased, with a little give at each step. */
@@ -251,7 +251,11 @@ export function createBridge(time: { value: number }) {
       moss.value.set(p.moss)
       leaf.color.set(p.leaf)
       water.color.set(p.water)
-      mist.color.set(p.water).lerp(sky.set(p.sky), 0.5)
+      spume.set(p.water)
+    },
+    /* The spray hangs in whatever air the weather makes. */
+    air(sky: Color) {
+      mist.color.copy(spume).lerp(sky, 0.5)
     },
   }
 }

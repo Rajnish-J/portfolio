@@ -5,7 +5,7 @@
 
 export const palettes = {
   light: {
-    sky: '#dce6cc', // must match --j3d-sky so the canvas is seamless with the page
+    sky: '#dce6cc', // the usual air; moods.ts varies it along the road
     ground: '#76833f',
     moss: '#4d6a30',
     trail: '#a98a5c',
@@ -40,17 +40,17 @@ export const palettes = {
     glowPower: 0.7,
   },
   dark: {
-    sky: '#0f1d1a',
-    ground: '#3f5a45',
-    moss: '#2a4637',
+    sky: '#14282c',
+    ground: '#4b6a55',
+    moss: '#33554a',
     trail: '#6a6650',
-    leaf: '#8d8fa6',
+    leaf: '#a9b2c6',
     rock: '#4a5a55',
-    mountain: '#3a524b',
-    canopy: '#2f5344',
-    stone: '#5c6a62',
+    mountain: '#40605c',
+    canopy: '#38645a',
+    stone: '#75877f',
     roof: '#2c2a27',
-    keep: '#4b5650',
+    keep: '#5a6a68',
     timber: '#5a4c3c',
     rope: '#766a50',
     water: '#a9c9c8',
@@ -69,9 +69,9 @@ export const palettes = {
     pollen: '#d8ff8a', // fireflies
     sun: '#b9d6e6',
     fill: '#7fa3a6',
-    bounce: '#1f332c',
-    sunPower: 2.1,
-    fillPower: 1.25,
+    bounce: '#29453f',
+    sunPower: 3,
+    fillPower: 2.3,
     glowPower: 0.6,
   },
 }
