@@ -30,6 +30,7 @@ import { createLandscape } from './landscape'
 import { palettes } from './palette'
 import { clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
+import { createRobot } from './robot'
 import { createTraveller } from './traveller'
 
 const PRINTS = 90
@@ -77,7 +78,15 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
   const ridges = createRidges()
   const landmarks = createLandmarks()
   const traveller = createTraveller()
-  scene.add(ridges.group, landscape.group, castle.group, landmarks.group, traveller.root)
+  const robot = createRobot(heavy)
+  scene.add(
+    ridges.group,
+    landscape.group,
+    castle.group,
+    landmarks.group,
+    traveller.root,
+    robot.group,
+  )
 
   /* ---------- footprints ---------- */
   const printGeometry = new CircleGeometry(1, 14)
@@ -103,7 +112,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     spot.y += 0.012
     spot.x += direction * 0.05
     turn.setFromAxisAngle(up, headingAt(s))
-    prints.setMatrixAt(printed % PRINTS, place.compose(spot, turn, one))
+    prints.setMatrixAt(printed % PRINTS, place.compose(spot, turn, one.setScalar(traveller.size)))
     printed++
     prints.count = Math.min(printed, PRINTS)
     prints.instanceMatrix.needsUpdate = true
@@ -133,8 +142,10 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     time += dt
     shared.time.value = time
     moment = moment < 0 ? goal : damp(moment, goal, 5, dt)
-    traveller.step(roadAt(goal), time, dt)
+    const beside = robot.group.visible && robot.top.distanceTo(at) < 1.9 && robot.awake
+    traveller.step(roadAt(goal), time, dt, moment, beside ? robot.top : null)
     const s = traveller.s
+    robot.step(s, traveller.resting, time, dt)
     castle.update(time, moment)
 
     const frame = frameAt(moment, s, narrow, eye)
@@ -202,6 +213,7 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
       ridges.paint(p)
       castle.paint(p)
       traveller.paint(p)
+      robot.paint(p)
     },
     resize(width: number, height: number) {
       renderer.setSize(width, height, false)

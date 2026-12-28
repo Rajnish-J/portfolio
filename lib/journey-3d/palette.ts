@@ -1,6 +1,7 @@
 /* A jungle in morning mist, and the same jungle by moonlight. Plants carry their own greens as
-   vertex colours (foliage.ts); `leaf` is the light laid over all of them. Amber still belongs to
-   the castle alone, and the traveller's scarf is the one hot colour on the road. */
+   vertex colours (foliage.ts); `leaf` is the light laid over all of them. Amber is the
+   castle's, and lent only to what the traveller makes or carries toward it: the robot's eyes, the
+   lantern. The scarf is the one hot colour on the road. */
 
 export const palettes = {
   light: {
@@ -14,7 +15,10 @@ export const palettes = {
     stone: '#868a6b',
     roof: '#7a4f38',
     timber: '#7b5a3a',
+    uniform: '#efeadb',
+    student: '#7f9b8f',
     shirt: '#c9ab74',
+    shell: '#e6dfc6',
     trousers: '#5a5740',
     boots: '#3b281b',
     pack: '#7d5230',
@@ -42,7 +46,10 @@ export const palettes = {
     stone: '#3f4a45',
     roof: '#2c2a27',
     timber: '#5a4c3c',
+    uniform: '#c9cbbd',
+    student: '#7c958f',
     shirt: '#c2b083',
+    shell: '#b9bba8',
     trousers: '#6b6c57',
     boots: '#33271f',
     pack: '#7a5a3c',
