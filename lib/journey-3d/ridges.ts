@@ -11,7 +11,7 @@ import {
   MeshBasicMaterial,
 } from 'three'
 import type { Palette } from './palette'
-import { rnd } from './path'
+import { rnd, smooth } from './path'
 
 const RANGES = [
   // distance, height, roughness seed, ink
@@ -36,7 +36,10 @@ export function createRidges() {
       const x = Math.cos(a) * r,
         z = Math.sin(a) * r
       pos.push(x, h * wave + 6, z, x, -46, z)
-      col.push(1, 1, 1, 1, 1, 1, 1, 0) // dissolves into mist toward the valley floor
+      // dissolves toward the valley floor, and behind the castle's mountain, which has the
+      // horizon to itself
+      const shown = smooth(0.4, 0.66, Math.min(a, Math.PI * 2 - a))
+      col.push(1, 1, 1, shown, 1, 1, 1, 0)
       if (i < N) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2)
     }
     const g = new BufferGeometry()

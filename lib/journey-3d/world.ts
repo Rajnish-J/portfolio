@@ -23,9 +23,10 @@ import {
   WebGLRenderer,
   type Material,
 } from 'three'
+import { createBridge } from './bridge'
 import { applyFrame, frameAt } from './camera'
 import { createCastle } from './castle'
-import { createLandmarks } from './landmarks'
+import { createGateway } from './gateway'
 import { createLandscape } from './landscape'
 import { palettes } from './palette'
 import { clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
@@ -74,16 +75,18 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
 
   const shared = { time: { value: 0 } }
   const landscape = createLandscape(shared, heavy)
-  const castle = createCastle()
+  const castle = createCastle(shared.time, heavy)
   const ridges = createRidges()
-  const landmarks = createLandmarks()
+  const gateway = createGateway()
+  const bridge = createBridge(shared.time)
   const traveller = createTraveller()
   const robot = createRobot(heavy)
   scene.add(
     ridges.group,
     landscape.group,
     castle.group,
-    landmarks.group,
+    gateway.group,
+    bridge.group,
     traveller.root,
     robot.group,
   )
@@ -146,6 +149,8 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
     traveller.step(roadAt(goal), time, dt, moment, beside ? robot.top : null)
     const s = traveller.s
     robot.step(s, traveller.resting, time, dt)
+    bridge.bear(s, traveller.moving, dt)
+    gateway.update(time, s)
     castle.update(time, moment)
 
     const frame = frameAt(moment, s, narrow, eye)
@@ -209,9 +214,10 @@ export function createJourneyWorld(canvas: HTMLCanvasElement, { heavy }: { heavy
       motes.material.color.set(p.pollen)
       motes.material.blending = dark ? AdditiveBlending : 1
       landscape.paint(p)
-      landmarks.paint(p)
+      gateway.paint(p)
+      bridge.paint(p)
       ridges.paint(p)
-      castle.paint(p)
+      castle.paint(p, dark)
       traveller.paint(p)
       robot.paint(p)
     },

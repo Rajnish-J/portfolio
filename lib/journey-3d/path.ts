@@ -162,13 +162,17 @@ export function groundY(x: number, z: number) {
   return elevation(x) + along + rough * (hills + 0.03 * Math.min(away, 40)) + shape - ravine
 }
 
+/* How far the bridge gives under whoever is on it, and where. Set by bridge.ts each frame. */
+export const sag = { x: 0, depth: 0 }
+
 /* The surface underfoot: the ground, or the bridge where there is none. */
 const deckA = groundY(X_BRIDGE - BRIDGE_HALF, pathZ(X_BRIDGE - BRIDGE_HALF)),
   deckB = groundY(X_BRIDGE + BRIDGE_HALF, pathZ(X_BRIDGE + BRIDGE_HALF))
 export function walkY(x: number, z: number) {
   const u = (x - X_BRIDGE) / BRIDGE_HALF
   if (Math.abs(u) >= 1) return groundY(x, z)
-  return mix(deckA, deckB, (u + 1) / 2) - 0.7 * (1 - u * u)
+  const give = sag.depth * Math.exp(-Math.pow((x - sag.x) / 3.2, 2))
+  return mix(deckA, deckB, (u + 1) / 2) - (0.7 + give) * (1 - u * u)
 }
 
 /* Angle of travel about +y. `span` averages over a stretch of road for a steadier camera. */

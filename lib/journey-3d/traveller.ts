@@ -795,6 +795,9 @@ export function createTraveller() {
     get size() {
       return size
     },
+    get moving() {
+      return moving
+    },
     get resting() {
       return still > 0.35
     },

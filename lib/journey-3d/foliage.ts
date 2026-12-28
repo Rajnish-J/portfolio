@@ -14,7 +14,7 @@ import { mix, rnd } from './path'
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const tint = new Color()
 
-class Plant {
+export class Plant {
   pos: number[] = []
   nor: number[] = []
   col: number[] = []
