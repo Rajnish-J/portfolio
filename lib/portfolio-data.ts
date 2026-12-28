@@ -351,7 +351,7 @@ export const journey = [
     company: 'Synergech Technologies',
     side: 'right',
     summary:
-      'Structured training and hands-on full-stack work: backend services, interfaces, and databases.',
+      'Structured training and practical full-stack work: backend services, interfaces, and databases.',
     details: [
       'Built and deployed full-stack applications with backend services, frontend interfaces, and database integrations.',
       'Applied loosely coupled design and MVC patterns in real projects.',

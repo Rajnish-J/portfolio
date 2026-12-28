@@ -34,6 +34,7 @@ import { createDebris } from './debris'
 import { foliage } from './foliage'
 import { createGovernor } from './governor'
 import { createGateway } from './gateway'
+import { createHelpers } from './helpers'
 import { createKeepsakes } from './keepsakes'
 import { createLandscape } from './landscape'
 import { leafTexture } from './leaves'
@@ -45,6 +46,7 @@ import { createRobot } from './robot'
 import { sightAt } from './stops'
 import { createTraveller } from './traveller'
 import { softDisc } from './water'
+import { createWaypoints } from './waypoints'
 import { createWeather } from './weather'
 import { gustAt, wind } from './wind'
 
@@ -104,7 +106,9 @@ export function createJourneyWorld(
   const bridge = createBridge(shared.time, leaves)
   const traveller = createTraveller()
   const robot = createRobot(heavy)
-  const keepsakes = createKeepsakes()
+  const keepsakes = createKeepsakes(),
+    waypoints = createWaypoints(),
+    helpers = createHelpers()
   const weather = createWeather(heavy, SUN_FROM)
   const creatures = createCreatures()
   const debris = createDebris(heavy)
@@ -117,6 +121,8 @@ export function createJourneyWorld(
     traveller.root,
     robot.group,
     keepsakes.group,
+    waypoints.group,
+    helpers.group,
     weather.group,
     creatures.group,
     debris.group,
@@ -235,6 +241,8 @@ export function createJourneyWorld(
     camera.translateX(drift.x * 0.3 + Math.sin(time * 0.37) * 0.025)
     camera.translateY(Math.sin(time * 0.5) * 0.02 - drift.y * 0.16)
     keepsakes.update(s, frame.far, time)
+    waypoints.update(s, frame.far, time)
+    helpers.update(s, frame.far, time, dt)
     fog.near = frame.near
     fog.far = frame.far
 
@@ -354,6 +362,8 @@ export function createJourneyWorld(
       traveller.paint(p)
       robot.paint(p)
       keepsakes.paint(p)
+      waypoints.paint(p, dark)
+      helpers.paint(p, dark)
       debris.paint(p)
       weather.paint(dark)
       creatures.paint(dark)

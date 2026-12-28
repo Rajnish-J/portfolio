@@ -16,10 +16,10 @@ type Place = {
 const PLACES = {
   // growing up
   bicycle: { T: 3.7, side: -1.75, clear: 1.5, look: 0.6, seen: [0.8, 3.6] },
-  cricket: { T: 5.6, side: 1.75, clear: 1.1, look: 0.4, seen: [4.2, 7.4] },
+  cricket: { T: 5.6, side: 1.75, clear: 1.2, look: 0.4, seen: [4.2, 7.4] },
   computer: { T: 7.9, side: 2.7, clear: 1.2, look: 0.9, seen: [5, 8.6] },
   // working
-  desk: { T: 40.4, side: 2.1, clear: 1.5, look: 0.9, seen: [37, 40.4] },
+  desk: { T: 41.3, side: 1.9, clear: 1.5, look: 0.9, seen: [38.4, 41.4] },
   star: { T: 55.7, side: 1.9, clear: 1.3, look: 1.5, seen: [52.8, 55.9] },
   helpers: { T: 61.7, side: 2.1, clear: 2, look: 0.6, seen: [57.2, 61.8] },
   tent: { T: 72.4, side: -3.5, clear: 3, look: 1.4, seen: [67.6, 71.6] },
