@@ -27,6 +27,7 @@ import {
 import { createBridge } from './bridge'
 import { applyFrame, frameAt } from './camera'
 import { createCastle } from './castle'
+import { createClock } from './clock'
 import { createCreatures } from './creatures'
 import { wind } from './foliage'
 import { createGateway } from './gateway'
@@ -150,8 +151,9 @@ export function createJourneyWorld(
   const cloud = new Color()
   const eye = new Vector3(),
     at = new Vector3()
+  const clock = createClock()
   let goal = 0, // story time the reader has scrolled to
-    moment = -1, // eased toward it, with the same weight as the traveller
+    moment = 0, // and where the traveller has got to
     time = 0,
     narrow = 0,
     pointer = { x: 0, y: 0 },
@@ -164,11 +166,11 @@ export function createJourneyWorld(
   function advance(dt: number, draw = true) {
     time += dt
     shared.time.value = time
-    moment = moment < 0 ? goal : damp(moment, goal, 5, dt)
+    moment = clock.tick(goal, traveller.size, traveller.facing, dt)
     const mood = moodAt(moment, dark)
     wind.value = traveller.wind = mood.wind
     const beside = robot.group.visible && robot.top.distanceTo(at) < 1.9 && robot.awake
-    traveller.step(roadAt(goal), time, dt, moment, beside ? robot.top : null)
+    traveller.step(roadAt(moment), time, dt, moment, beside ? robot.top : null)
     const s = traveller.s
     robot.step(s, traveller.resting, time, dt)
     bridge.bear(s, traveller.moving, dt)
@@ -239,19 +241,27 @@ export function createJourneyWorld(
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop)
     // a long gap means the tab was hidden — resume gently instead of leaping forward
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016)
+    let left = Math.min(0.25, (now - last) / 1000 || 0.016)
     last = now
-    advance(dt)
+    // where drawing is slow the traveller still walks at the same speed, in steps small enough
+    // to be steady; only the last of them is drawn
+    for (; left > 0.05; left -= 0.04) advance(0.04, false)
+    advance(left)
   }
 
   return {
     advance,
-    /* T in authored seconds, 0..TOTAL. */
-    setMoment(T: number) {
+    /* Where the reader is and the traveller should make for, in authored seconds, 0..TOTAL. */
+    setGoal(T: number) {
       goal = T
     },
-    /* Arrive at the current moment at once, unseen: for a jump rather than a scroll. */
-    settle() {
+    /* Where the traveller is, on the same clock. */
+    get moment() {
+      return moment
+    },
+    /* Be at `T` at once, unseen: for a jump rather than a walk. */
+    settle(T: number) {
+      clock.set((goal = T))
       for (let i = 0; i < 70; i++) advance(1 / 30, false)
     },
     setPointer(x: number, y: number) {

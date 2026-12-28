@@ -37,7 +37,18 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Palette } from './palette'
-import { LANDMARKS, clamp01, damp, headingAt, mix, roadPoint, smooth, walkY } from './path'
+import { track } from './camera'
+import {
+  BRIDGE_HALF,
+  LANDMARKS,
+  clamp01,
+  damp,
+  headingAt,
+  mix,
+  roadPoint,
+  smooth,
+  walkY,
+} from './path'
 import { stageAt } from './stages'
 
 const TAU = Math.PI * 2
@@ -54,6 +65,7 @@ const THIGH = 0.43,
   HAND = 0.3 // elbow to the middle of the palm
 const HEEL = new Vector2(-0.075, -ANKLE),
   BALL = new Vector2(0.105, -ANKLE)
+const SOFT = 34 // how sharply the shorter leg takes the hips from the longer; higher is sharper
 
 /* A smooth limb hanging from its joint: radii listed from the top down. */
 function limb(length: number, radii: number[]) {
@@ -99,27 +111,16 @@ type Foot = {
   ankle: Vector3
 }
 
-const lerpKeys = (keys: [number, number][], t: number) => {
-  for (let i = 1; i < keys.length; i++)
-    if (t <= keys[i][0]) {
-      const [t0, v0] = keys[i - 1],
-        [t1, v1] = keys[i]
-      return mix(v0, v1, smooth(t0, t1, t))
-    }
-  return keys[keys.length - 1][1]
-}
-// heel strike, foot flat, then rolling off the ball
-const STANCE_PITCH: [number, number][] = [
-  [0, 0.34],
-  [0.16, 0],
-  [0.52, 0],
-  [1, -0.82],
-]
-const SWING_PITCH: [number, number][] = [
-  [0, -0.82],
-  [0.3, -0.62],
-  [0.75, 0.16],
-  [1, 0.34],
+/* One foot's pitch around a whole stride: heel strike, foot flat, rolling off the ball, then
+   swinging through to the next heel strike. 0..1 is on the ground and 1..2 in the air. */
+const PITCH = [
+  [0, 0.3],
+  [0.2, 0],
+  [0.5, 0],
+  [1, -0.72],
+  [1.2, -0.78],
+  [1.72, 0.12],
+  [2, 0.3],
 ]
 
 export function createTraveller() {
@@ -459,9 +460,9 @@ export function createTraveller() {
       feet.forEach((f) => (f.s = s))
       started = true
     }
-    /* Follow the scroll, but like a body with some weight to it. */
+    // the pace is already set (clock.ts); this only takes the last of the edge off it
     const before = s
-    s = damp(s, targetS, 5 * mix(0.12, 1, Math.abs(facing)), dt) // slow to turn round
+    s = damp(s, targetS, 14, dt)
     let ds = s - before
     if (Math.abs(ds) > 1.2) {
       // jumped rather than walked: arrive standing, don't drag the feet across the map
@@ -472,24 +473,25 @@ export function createTraveller() {
       ds = 0
     }
     const v = Math.abs(ds) / dt
-    speed = damp(speed, v, 9, dt)
-    walking = v > (walking ? 0.22 : 0.1) && Math.abs(facing) > 0.45
+    speed = damp(speed, v, 6, dt)
+    walking = v > (walking ? 0.12 : 0.06) && Math.abs(facing) > 0.45
     const going = walking
     still = going ? 0 : still + dt
-    if (v > 0.1) wantFacing = Math.sign(ds)
-    facing = damp(facing, wantFacing, 7, dt)
+    if (v > 0.05) wantFacing = Math.sign(ds)
+    facing = damp(facing, wantFacing, 5, dt)
     const dir = wantFacing
-    moving = damp(moving, going ? 1 : 0, going ? 9 : 5, dt)
+    moving = damp(moving, going ? smooth(0, 0.9, speed) : 0, going ? 6 : 4, dt)
 
-    const run = smooth(2.2, 5, speed)
+    const pace = speed / size // a child's trot is a grown-up's stroll
+    const run = smooth(2, 3.7, pace)
     const rise = roadPoint(s + 0.7, 0, ground).y - roadPoint(s - 0.7, 0, tmp).y
     grade = damp(grade, (rise / 1.4) * dir, 5, dt)
     const steep = smooth(0.08, 0.5, Math.abs(grade))
     const stride =
-      (mix(0.85, 1.38, smooth(0.15, 1.5, speed)) * mix(1, 0.8, steep) +
-        Math.min(2, Math.max(0, speed - 1.4) * 0.34)) *
+      (mix(0.8, 1.6, smooth(0, 1.7, pace)) + Math.max(0, pace - 1.6) * 0.42) *
+      mix(1, 0.85, steep) *
       size
-    const planted = mix(0.62, 0.4, run) // share of the cycle a foot spends on the ground
+    const planted = mix(0.62, 0.42, run) // share of the cycle a foot spends on the ground
 
     /* ---------- feet ---------- */
     if (going) {
@@ -499,7 +501,7 @@ export function createTraveller() {
     const reach = (stride * planted) / 2
     feet.forEach((f, i) => {
       const u = (phase + f.offset) % 1
-      const amp = smooth(0, 1.1, speed)
+      const amp = smooth(0, 1.1, pace)
       if (going) {
         f.settling = false
         if (u >= planted) {
@@ -509,16 +511,16 @@ export function createTraveller() {
           const landing = s + dir * reach
           f.s = mix(f.from, landing, smooth(0, 1, t))
           f.lift =
-            Math.sin(Math.PI * Math.pow(t, 0.8)) *
-            mix(0.05, 0.17, run) *
+            Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 1.4) *
+            mix(0.055, 0.15, run) *
             mix(0.5, 1, amp) *
             mix(1, 1.5, steep)
-          f.pitch = lerpKeys(SWING_PITCH, t) * amp
+          f.pitch = track(PITCH, 1, 1 + t) * amp
         } else {
           if (f.air >= 0) onPlant?.(f.s, f.side, dir)
           f.air = -1
           f.lift = 0
-          f.pitch = lerpKeys(STANCE_PITCH, u / planted) * amp
+          f.pitch = track(PITCH, 1, u / planted) * amp
           if (Math.abs(f.s - s) > reach * 1.7) f.s = s + dir * (reach - (u / planted) * 2 * reach)
         }
       } else {
@@ -557,7 +559,7 @@ export function createTraveller() {
     const cycle = phase * TAU
     const settle = 0.012 * Math.sin(time * 0.9)
     const sway = moving * Math.sin(cycle - 0.35) * mix(0.022, 0.012, run) + (1 - moving) * settle
-    let hipTarget = Infinity
+    let weigh = 0
     feet.forEach((f) => {
       roadPoint(f.s, f.side * facing * STANCE_HALF * size, f.ankle)
       const slope = Math.atan2(
@@ -572,22 +574,23 @@ export function createTraveller() {
         n = Math.sin(f.pitch)
       f.ankle.addScaledVector(fwd, (pivot.x - (pivot.x * c - pivot.y * n)) * size)
       f.ankle.y += ankle + f.lift + (pivot.y - (pivot.x * n + pivot.y * c)) * size
-      if (f.air < 0) {
-        // the hips can only be as high as the planted legs will reach
-        const flat = Math.hypot(f.ankle.x - ground.x, f.ankle.z - ground.z)
-        const most = leg * 0.992
-        const reachable = Math.sqrt(Math.max(0.1, most * most - flat * flat))
-        hipTarget = Math.min(hipTarget, f.ankle.y + reachable)
-      }
+      // the hips can only be as high as the legs will reach. A foot in the air asks less and less
+      // and then more again, and the lowest answer wins by degrees, so nothing ever snaps
+      const flat = Math.hypot(f.ankle.x - ground.x, f.ankle.z - ground.z)
+      const most = leg * 0.992
+      const reachable = Math.sqrt(Math.max(0.1, most * most - flat * flat))
+      const slack = f.air < 0 ? 0 : 0.5 * Math.sin(Math.PI * clamp01(f.air))
+      weigh += Math.exp(-SOFT * (f.ankle.y + reachable + slack - ground.y))
     })
     // down at the robot's level whenever they stop beside it
     crouch = damp(crouch, pet && still > 0.55 ? 1 : 0, going ? 9 : 3.5, dt)
     const soft = 0.05 * steep * (grade < 0 ? 1 : 0) * moving // knees give on the way down
     const stand = ground.y + ankle + leg * (mix(0.985, 0.94, run) - soft - crouch * 0.4)
-    const bounce = (run * 0.05 + stage.young * moving * 0.014) * Math.cos(cycle * 2 + 2.4)
-    hipTarget = Math.max(Math.min(hipTarget, stand), stand - 0.15) + bounce
+    const bounce = (run * 0.035 + stage.young * moving * 0.012) * Math.cos(cycle * 2 + 2.4)
+    weigh += Math.exp(-SOFT * (stand - ground.y))
+    const hipTarget = Math.max(ground.y - Math.log(weigh) / SOFT, stand - 0.17) + bounce
     if (Number.isNaN(hipY) || Math.abs(hipY - hipTarget) > 0.5) hipY = hipTarget
-    hipY = damp(hipY, hipTarget, 20, dt)
+    hipY = damp(hipY, hipTarget, 16, dt)
 
     pelvis.position.copy(ground).addScaledVector(right, sway)
     pelvis.position.y = hipY
@@ -620,13 +623,15 @@ export function createTraveller() {
     )
 
     arms.forEach(({ side, shoulder, elbow }) => {
-      const swing = -Math.cos(cycle + (side === 1 ? 0 : Math.PI)) * moving // opposite the leg
+      const beat = cycle + (side === 1 ? 0 : Math.PI)
+      const swing = -Math.cos(beat) * moving // opposite the leg
+      const trail = (1 - Math.cos(beat - 0.5)) / 2 // the forearm follows on a little behind
       shoulder.rotation.set(
         side * -mix(0.1, 0.15, run) - side * (1 - moving) * 0.012 * breath,
         0,
-        lean * 0.8 + swing * mix(0.44, 0.75, run) - 0.05 - run * 0.15,
+        lean * 0.8 + swing * mix(0.38, 0.62, run) - 0.05 - run * 0.15,
       )
-      elbow.rotation.z = mix(0.2, 0.34, moving) + run * 1.05 + Math.max(0, swing) * 0.28
+      elbow.rotation.z = mix(0.2, 0.3, moving) + run * 0.8 + trail * moving * 0.3
     })
     root.updateMatrixWorld(true)
     reachOut(time, dt, T, dir, reach, pet)
@@ -670,7 +675,7 @@ export function createTraveller() {
     pet: Vector3 | null,
   ) {
     const rested = still > 0.7
-    const crossing = Math.abs(s - LANDMARKS.bridge) < 9 && Math.abs(facing) > 0.6
+    const crossing = Math.abs(s - LANDMARKS.bridge) < BRIDGE_HALF - 0.5 && Math.abs(facing) > 0.6
     const onStick = stage.stick > 0.5
     const gazing = rested && T > 28 && T < 35.4
     arms.forEach(({ side }, i) => {
@@ -799,6 +804,10 @@ export function createTraveller() {
     },
     get size() {
       return size
+    },
+    /* 0..1: how squarely they face the way they are going, 0 being halfway round. */
+    get facing() {
+      return Math.abs(facing)
     },
     get moving() {
       return moving

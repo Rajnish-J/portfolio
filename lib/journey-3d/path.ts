@@ -26,7 +26,12 @@ export const damp = (from: number, to: number, rate: number, dt: number) =>
    The same shape as the 2D scene's cameraX: a steady walk, a long rest at the summit while the
    interlude plays, then off again. Landmarks therefore meet their words where they always did. */
 
-const PACE = 4 // metres per authored second
+export const PACE = 2.8 // metres per authored second
+/* The land was laid out when that was 4. Places along the road are still written down as they were
+   measured then; this is where they fall now. Bends and climbs shrink with it, so every heading and
+   slope, and with them every shot, is what it was. */
+const SCALE = PACE / 4
+export const paced = (metres: number) => metres * SCALE
 const REST = PACE * CUES.Castle
 export const LANDMARKS = {
   gateway: PACE * 9.2,
@@ -36,7 +41,7 @@ export const LANDMARKS = {
 export function roadAt(T: number) {
   if (T <= CUES.Castle) return PACE * T
   const u = clamp01((T - CUES.Castle) / 4.2) - 1
-  const rest = REST + 3.75 * (u * u * u + 1)
+  const rest = REST + paced(3.75) * (u * u * u + 1)
   const t = T - CUES.ChapterTwo
   if (t <= 0) return rest
   const ramp = 2.2
@@ -46,12 +51,12 @@ export const ROAD_END = roadAt(58)
 
 /* ---------- plan ---------- */
 
-const BENDS: [number, number, number][] = [
+const BENDS = [
   // amplitude, frequency, phase
   [2.4, 0.06, 0],
   [0.9, 0.13, 1],
   [5, 0.023, 0.4],
-]
+].map(([a, f, p]) => [a * SCALE, f / SCALE, p])
 export const pathZ = (x: number) =>
   BENDS.reduce((sum, [a, f, p]) => sum + a * Math.sin(x * f + p), 0)
 /* The ground shader draws the trodden trail from this same curve. */
@@ -91,7 +96,7 @@ export function sAt(x: number) {
    Forest floor, down into the open valley past the gateway, up to the bridge, the first summit,
    down again, then the long climb of chapter two with a level stretch at each role. */
 
-const PROFILE: [number, number][] = [
+const PROFILE = [
   [-40, -1],
   [0, 0],
   [20, 1.4],
@@ -112,7 +117,7 @@ const PROFILE: [number, number][] = [
   [199, 27.6],
   [225, 29],
   [310, 26],
-]
+].map(([s, y]) => [paced(s), paced(y)])
 const profileAt = (s: number) => {
   let i = 1
   while (i < PROFILE.length - 1 && s > PROFILE[i][0]) i++
@@ -125,7 +130,7 @@ for (let i = 0; i <= COUNT; i++) {
   // rounded off over a few metres, so there are slopes but never corners
   const s = lengths[i] - origin
   let sum = 0
-  for (let k = -6; k <= 6; k++) sum += profileAt(s + k * 0.75)
+  for (let k = -6; k <= 6; k++) sum += profileAt(s + k * paced(0.75))
   rises[i] = sum / 13
 }
 function elevation(x: number) {
@@ -135,9 +140,9 @@ function elevation(x: number) {
 }
 
 export const X_BRIDGE = xAt(LANDMARKS.bridge)
-export const BRIDGE_HALF = 9.5
+export const BRIDGE_HALF = 8
 const X_SUMMIT = xAt(LANDMARKS.summit + 2),
-  X_CLIMB = [xAt(124), xAt(140)]
+  X_CLIMB = [xAt(paced(124)), xAt(paced(140))]
 
 /* How far x is from the middle of the ravine, which wanders a little across the land. */
 export const fromRavine = (x: number, z: number) =>
@@ -147,18 +152,19 @@ export function groundY(x: number, z: number) {
   const off = z - pathZ(x),
     away = Math.abs(off)
   const rough = smooth(0.6, 9, away) // the trail itself stays walkable
+  // phased so that no hillock ever comes up under the camera's route
   const hills =
-    0.85 * Math.sin(x * 0.11 + z * 0.17) +
-    0.5 * Math.sin(z * 0.31 - x * 0.07 + 2.1) +
+    0.85 * Math.sin(x * 0.11 + z * 0.17 + 5.06) +
+    0.5 * Math.sin(z * 0.31 - x * 0.07 - 1.12) +
     0.16 * Math.sin(x * 0.7 + z * 0.9)
   const along = 0.12 * Math.sin(x * 0.23 + 0.7)
   // the summit stands clear on both sides; chapter two is cut into a mountainside
-  const crest = Math.exp(-Math.pow((x - X_SUMMIT) / 13, 2))
+  const crest = Math.exp(-Math.pow((x - X_SUMMIT) / 10, 2))
   const flank = smooth(X_CLIMB[0], X_CLIMB[1], x)
   const shape =
     -9 * crest * smooth(4, 20, away) +
     flank * (off > 0 ? -15 * smooth(3.5, 19, off) : 8 * smooth(4, 26, -off))
-  const ravine = 15 * Math.exp(-Math.pow(fromRavine(x, z) / 6.2, 4))
+  const ravine = 15 * Math.exp(-Math.pow(fromRavine(x, z) / 5.4, 4))
   return elevation(x) + along + rough * (hills + 0.03 * Math.min(away, 40)) + shape - ravine
 }
 

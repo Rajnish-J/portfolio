@@ -17,7 +17,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Plant, asFoliage } from './foliage'
 import type { Palette } from './palette'
-import { LANDMARKS, groundY, headingAt, mix, rnd, roadPoint, smooth } from './path'
+import { LANDMARKS, groundY, headingAt, mix, paced, rnd, roadPoint, smooth } from './path'
 import { mossy } from './shader'
 import { Masonry } from './stonework'
 
@@ -225,7 +225,7 @@ export function createGateway() {
     update(now: number, s: number) {
       time.value = now
       outer.visible = s < LANDMARKS.gateway + 60
-      const near = smooth(13, 27, s)
+      const near = smooth(paced(13), paced(27), s)
       lamp.color.lerpColors(asleep, awake, near * (0.9 + 0.1 * Math.sin(now * 3.1)))
     },
     paint(p: Palette) {

@@ -25,10 +25,20 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Palette } from './palette'
-import { clamp01, damp, headingAt, mix, rnd, roadPoint, smooth } from './path'
+import {
+  BRIDGE_HALF,
+  LANDMARKS,
+  clamp01,
+  damp,
+  headingAt,
+  mix,
+  rnd,
+  roadPoint,
+  smooth,
+} from './path'
 
-const WAKE = 60, // where it sleeps, in metres along the road
-  STOP = 70.4, // and where the ravine ends its errand
+const STOP = LANDMARKS.bridge - BRIDGE_HALF - 1.7, // where the ravine ends its errand
+  WAKE = STOP - 8, // and where it sleeps until then, in metres along the road
   ASIDE = 0.8,
   WHEEL = 0.115
 const FALLEN = ['#a8813a', '#8f5f2c', '#b7993f', '#7d6a2e']

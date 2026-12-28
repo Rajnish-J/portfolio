@@ -93,9 +93,11 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
   const fx = Math.cos(face),
     fz = -Math.sin(face)
 
-  // the jobs with results to show have the most to say: on a tall screen, stand further off and
-  // look higher, so the castle comes out from under the words
-  const wordy = narrow * smooth(45.2, 47.4, T) * (1 - smooth(55.6, 57.4, T))
+  // the tallest boards — the three paths, and the jobs with results — cover the most of a tall
+  // screen: stand further off and look higher, so the castle comes out from under them
+  const jobs = smooth(45.2, 47.4, T) * (1 - smooth(55.6, 57.4, T)),
+    paths = smooth(31.4, 33, T) * (1 - smooth(35.4, 37.4, T))
+  const wordy = narrow * Math.max(jobs, paths)
   const back = shot.back * (1 + narrow * 0.2 + wordy * 0.5)
   const side = shot.side * (1 - narrow * mix(0.1, 0.5, shot.seek))
   eye.set(base.x - fx * back - fz * side, base.y + shot.up, base.z - fz * back + fx * side)
@@ -108,7 +110,7 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
   const tilt =
     shot.tilt +
     narrow * mix(0.5, 7, shot.seek) * smooth(-7, 3, shot.tilt) +
-    wordy * mix(0.5, 3, smooth(51.6, 53.6, T))
+    narrow * (paths * 8.5 + jobs * 3.2)
   return {
     yaw: face - pan * RAD,
     pitch: tilt * RAD,

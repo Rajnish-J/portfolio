@@ -1,11 +1,13 @@
 'use client'
 
 /* The Journey in three.js: the whole story, driven by the same authored clock as the 2D scene.
-   Scroll -> warp() -> story time T, and T places the words here and the world on the canvas.
+   Scroll -> warp() -> story time, which is where the reader is. The traveller walks after them at
+   a walking pace, and it is the traveller's own time that brings each stop's board down. When the
+   reader gets too far ahead to be walked to, mist closes and opens on the traveller already there.
    Text is ordinary HTML and is there from the first paint; three.js loads after it, and the
    original 2D scene stands in wherever WebGL or motion is unavailable. */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -17,6 +19,7 @@ import {
   chapterTwoLabel,
   continuesCard,
   invitation,
+  type Beat,
 } from '@/lib/journey-beats'
 import { jumpTo } from '@/components/journey-smooth-scroll'
 import { CUES, TOTAL } from '@/lib/journey-motion'
@@ -34,15 +37,19 @@ const fadeIn = ({ at, out }: Span) => Math.min(1.1, (out - at) * 0.28)
 const fadeOut = ({ at, out }: Span) => Math.min(0.7, (out - at) * 0.2)
 
 const card: Span = { at: CUES.Continues + 0.5, out: CUES.ChapterTwo - 0.4 }
+/* Each chapter is announced as it opens, and the sign is gone before it can get in the way. */
 const chapters: (Span & { label: string })[] = [
   { at: -9, out: 0.5, label: invitation },
-  { at: 1.4, out: CUES.Continues - 0.6, label: chapterOneLabel },
-  { at: CUES.ChapterTwo + 1.4, out: TOTAL - 1.6, label: chapterTwoLabel },
+  { at: 1.4, out: 8.6, label: chapterOneLabel },
+  { at: CUES.ChapterTwo + 1.4, out: CUES.ChapterTwo + 8.4, label: chapterTwoLabel },
 ]
 const last = beats[beats.length - 1]
 const today = beats.find((b) => b.here) ?? last
 const TODAY = today.at + fadeIn(today) + 0.3 // its words fully up
-const VEIL = 0.4 // seconds for the mist to close, and to open again
+const VEIL = 0.4 // seconds for the mist to close; it takes twice that to open
+const TOO_FAR = 9 // seconds of story the reader can be ahead before the mist brings the traveller on
+const RACING = 2.5 // story seconds a second: faster than this, and they would only be left again
+const STEPS_SHORT = 0.9 // and how far short of them the traveller is set down, to walk the last of it
 
 function supportsWebGL() {
   try {
@@ -52,15 +59,68 @@ function supportsWebGL() {
   }
 }
 
+type Stop = Partial<Beat> & { sign: string; title: string[]; rows?: [string, string][] }
+
+/* The one board, hung at every stop with something new painted on it. */
+function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<HTMLElement> }) {
+  const { sign, title, eyebrow, role, body, rows, here, side } = stop
+  const [when, ...where] = eyebrow?.split(' · ') ?? []
+  return (
+    <article
+      className="j3d-board"
+      data-board
+      data-at={span.at}
+      data-out={span.out}
+      data-side={side ?? 'left'}
+    >
+      <div className="j3d-hang">
+        <p className="j3d-plank j3d-sign">{sign}</p>
+        <div className="j3d-plank j3d-head">
+          <h2 ref={heading as Ref<HTMLHeadingElement>} tabIndex={heading ? -1 : undefined}>
+            {title.join(' ')}
+          </h2>
+          {role && (
+            <p>
+              {role} {here && <mark>You are here</mark>}
+            </p>
+          )}
+        </div>
+        {(eyebrow || body) && (
+          <div className="j3d-plank j3d-facts">
+            {eyebrow && (
+              <p className="j3d-when">
+                <span>{when}</span> <span>{where.join(' · ')}</span>
+              </p>
+            )}
+            {/* where there are results they show the same work in fewer words */}
+            {body && <p className={rows && role ? 'sr-only' : undefined}>{body}</p>}
+            {rows && (
+              <dl>
+                {rows.map(([name, text]) => (
+                  <div key={text}>
+                    <dt>{name}</dt>
+                    <dd>{text}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+        )}
+      </div>
+    </article>
+  )
+}
+
 export function Journey3dScene() {
   const rootRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const moment = useRef(0)
+  const reader = useRef(0) // story time scrolled to
   const worldRef = useRef<JourneyWorld | null>(null)
   const triggerRef = useRef<ScrollTrigger | null>(null)
   const veilRef = useRef<HTMLDivElement>(null)
   const todayRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
+  const mistRef = useRef<'clear' | 'closing' | 'closed' | 'opening'>('clear')
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
 
@@ -80,7 +140,7 @@ export function Journey3dScene() {
       const heavy = window.matchMedia('(min-width: 801px) and (pointer: fine)').matches
       const w = createJourneyWorld(canvas, {
         heavy,
-        // the mist behind the words is the scene's own sky, whatever the weather is doing
+        // the mist is the scene's own sky, whatever the weather is doing
         onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
       })
       world = worldRef.current = w
@@ -102,7 +162,7 @@ export function Journey3dScene() {
       }
       window.addEventListener('pointermove', move, { passive: true })
 
-      w.setMoment(moment.current)
+      w.settle(reader.current)
       w.advance(0.016)
       setReady(true)
       // no reason to draw what nobody can see
@@ -111,14 +171,11 @@ export function Journey3dScene() {
       )
       viewWatch.observe(root)
 
-      const sync = () => w.setMoment(moment.current)
-      gsap.ticker.add(sync)
       cleanups.push(
         () => themeWatch.disconnect(),
         () => sizeWatch.disconnect(),
         () => viewWatch.disconnect(),
         () => window.removeEventListener('pointermove', move),
-        () => gsap.ticker.remove(sync),
       )
     }
     begin().catch(() => {
@@ -133,6 +190,30 @@ export function Journey3dScene() {
     }
   }, [])
 
+  const closeMist = () => {
+    mistRef.current = 'closing'
+    gsap.to(veilRef.current, {
+      opacity: 1,
+      duration: VEIL,
+      ease: 'power1.in',
+      onComplete: () => {
+        mistRef.current = 'closed'
+      },
+    })
+  }
+  const openMist = () => {
+    mistRef.current = 'opening'
+    gsap.to(veilRef.current, {
+      opacity: 0,
+      duration: VEIL * 2,
+      delay: 0.1,
+      ease: 'power1.out',
+      onComplete: () => {
+        mistRef.current = 'clear'
+      },
+    })
+  }
+
   useGSAP(
     () => {
       const root = rootRef.current
@@ -141,58 +222,69 @@ export function Journey3dScene() {
         const span = { at: Number(el.dataset.at), out: Number(el.dataset.out) }
         return { el, ...span, rise: fadeIn(span), fall: fadeOut(span), shown: -1 }
       })
-      const ease = gsap.parseEase('power2.out')
+      /* Never display or visibility, for the boards or the rest: screen readers get it all. */
       const show = (T: number) => {
-        moment.current = T
         if (skipRef.current) skipRef.current.dataset.gone = String(T > today.at - 1)
         for (const c of cues) {
-          const enter = ease(gsap.utils.clamp(0, 1, (T - c.at) / c.rise))
+          const board = 'board' in c.el.dataset
+          const enter = gsap.utils.clamp(0, 1, (T - c.at) / c.rise)
           const leave = gsap.utils.clamp(0, 1, (T - c.out) / c.fall)
-          const o = Math.round(Math.min(enter, 1 - leave) * 1000) / 1000
+          const o = board
+            ? Number(T >= c.at && T < c.out)
+            : Math.round(Math.min(enter, 1 - leave) * 1000) / 1000
           if (o === c.shown) continue
+          // a board drops and is hauled up in its own time; one never yet seen just stays up
+          if (!board) c.el.style.opacity = String(o)
+          else if (o || c.shown > 0) c.el.dataset.hung = String(Boolean(o))
           c.shown = o
-          // opacity only, never display or visibility: screen readers get the whole story
-          c.el.style.opacity = String(o)
-          c.el.style.setProperty('--lift', `${(1 - enter) * 28 - leave * 18}px`)
         }
       }
-      const proxy = { p: 0 }
-      show(0)
-      const walk = gsap.to(proxy, {
-        p: 1,
-        ease: 'none',
-        scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: 0.6 },
-        onUpdate: () => show(warp(proxy.p)),
+
+      const trigger = ScrollTrigger.create({
+        trigger: root,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => (reader.current = warp(self.progress)),
       })
-      triggerRef.current = walk.scrollTrigger ?? null
+      triggerRef.current = trigger
+      reader.current = warp(trigger.progress)
+
+      let before = reader.current,
+        pace = 0 // of the reader, evened out over a few ticks
+      const tick = (...[, delta = 16]: number[]) => {
+        const T = reader.current,
+          world = worldRef.current
+        const lately = Math.abs(T - before) / Math.max(delta / 1000, 0.001)
+        pace += (lately - pace) * Math.min(1, delta / 150)
+        before = T
+        if (!world) return show(T)
+        const mist = mistRef.current
+        if (mist === 'clear' && Math.abs(T - world.moment) > TOO_FAR) closeMist()
+        if (mist === 'closed' && pace < RACING) {
+          world.settle(Math.max(0, T - STEPS_SHORT))
+          openMist()
+        }
+        world.setGoal(T)
+        show(world.moment)
+      }
+      tick()
+      gsap.ticker.add(tick)
       return () => {
+        gsap.ticker.remove(tick)
         triggerRef.current = null
       }
     },
     { scope: rootRef, dependencies: [flat], revertOnUpdate: true },
   )
 
-  /* Straight to the present: the mist closes, the walk is made behind it, and it opens on today.
-     Racing the whole road past the reader instead would be a lot of motion to ask for. */
+  /* Straight to the present, by the same mist: racing the whole road past the reader instead
+     would be a lot of motion to ask for. */
   const skipToToday = () => {
-    const veil = veilRef.current
-    if (!veil || gsap.isTweening(veil)) return
-    const arrive = () => {
-      const trigger = triggerRef.current
-      if (!trigger) return // the reader left while the mist was closing
-      const top = trigger.start + progressForT(TODAY) * (trigger.end - trigger.start)
-      jumpTo(top)
-      ScrollTrigger.update()
-      trigger.getTween()?.progress(1)
-      worldRef.current?.setMoment(moment.current)
-      worldRef.current?.settle()
-      todayRef.current?.focus({ preventScroll: true })
-    }
-    gsap
-      .timeline()
-      .to(veil, { opacity: 1, duration: VEIL, ease: 'power1.in' })
-      .add(arrive)
-      .to(veil, { opacity: 0, duration: VEIL * 2, ease: 'power1.out' }, '+=0.1')
+    const trigger = triggerRef.current
+    if (!trigger || mistRef.current !== 'clear') return
+    closeMist()
+    jumpTo(trigger.start + progressForT(TODAY) * (trigger.end - trigger.start))
+    todayRef.current?.focus({ preventScroll: true })
   }
 
   if (flat) return <FlatScene />
@@ -207,61 +299,22 @@ export function Journey3dScene() {
         <div className="j3d-type">
           <div className="j3d-sill" data-at={-9} data-out={1.6} />
           {beats.map((b) => (
-            <article
-              className="j3d-beat"
+            <Board
               key={b.at}
-              data-at={b.at}
-              data-out={b === last ? TOTAL + 9 : b.out}
-              data-place={b.align ?? b.side ?? 'left'}
-            >
-              <div className="j3d-words">
-                {b.eyebrow && <p className="j-eyebrow">{b.eyebrow}</p>}
-                <h2
-                  className="j-title"
-                  data-italic={b.italic}
-                  data-fade={b.fade}
-                  ref={b === today ? todayRef : undefined}
-                  tabIndex={b === today ? -1 : undefined}
-                >
-                  {b.title.map((line) => (
-                    <span key={line}>{line} </span>
-                  ))}
-                </h2>
-                {b.role && (
-                  <p className="j3d-role">
-                    {b.role} {b.here && <mark className="j-here">You are here</mark>}
-                  </p>
-                )}
-                {/* where there are results they show the same work, in less of the scene's space */}
-                {b.body && <p className={b.results ? 'sr-only' : 'j-body'}>{b.body}</p>}
-                {b.results && (
-                  <dl className="j3d-results">
-                    {b.results.map((r) => (
-                      <div key={r.label}>
-                        <dt>{r.value}</dt>
-                        <dd>{r.label}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-              </div>
-            </article>
+              stop={{ ...b, rows: b.results?.map((r) => [r.value, r.label]) }}
+              span={{ at: b.at, out: b === last ? TOTAL + 9 : b.out }}
+              heading={b === today ? todayRef : undefined}
+            />
           ))}
-
-          <article className="j3d-beat" data-at={card.at} data-out={card.out} data-place="card">
-            <div className="j3d-words">
-              <h2 className="j-title">{continuesCard.title}</h2>
-              <p className="j-body">{continuesCard.lede}</p>
-            </div>
-            <dl className="j3d-aims">
-              {continuesCard.items.map(([name, text]) => (
-                <div key={name}>
-                  <dt className="j-card-key">{name}</dt>
-                  <dd className="j-card-val">{text}</dd>
-                </div>
-              ))}
-            </dl>
-          </article>
+          <Board
+            stop={{
+              sign: continuesCard.sign,
+              title: [continuesCard.title],
+              body: continuesCard.lede,
+              rows: continuesCard.items,
+            }}
+            span={card}
+          />
 
           {chapters.map((c) => (
             <p className="j3d-chapter" key={c.label} data-at={c.at} data-out={c.out}>

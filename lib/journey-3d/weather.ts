@@ -24,7 +24,18 @@ import {
   type Blending,
 } from 'three'
 import type { Mood } from './moods'
-import { LANDMARKS, clamp01, groundY, mix, pathZ, rnd, roadPoint, smooth, walkY } from './path'
+import {
+  LANDMARKS,
+  clamp01,
+  groundY,
+  mix,
+  paced,
+  pathZ,
+  rnd,
+  roadPoint,
+  smooth,
+  walkY,
+} from './path'
 import { softDisc } from './water'
 
 const BOX = new Vector3(26, 15, 24) // the block of rain carried round with the lens
@@ -164,7 +175,7 @@ export function createWeather(heavy: boolean, from: Vector3) {
   const feet = new Float32Array(BEAMS * 3),
     build = new Float32Array(BEAMS * 3)
   for (let i = 0; i < BEAMS; i++) {
-    const s = mix(1, 40, (i + rnd(i)) / BEAMS),
+    const s = mix(1, paced(40), (i + rnd(i)) / BEAMS),
       side = -mix(2.6, 11, rnd(i * 3.3)) * (i % 5 === 4 ? -0.8 : 1)
     const p = roadPoint(s, side)
     feet.set([p.x, groundY(p.x, p.z) - 0.5, p.z], i * 3)

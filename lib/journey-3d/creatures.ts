@@ -12,7 +12,7 @@ import {
   Vector3,
 } from 'three'
 import type { Mood } from './moods'
-import { damp, mix, rnd, roadPoint, smooth } from './path'
+import { damp, mix, paced, rnd, roadPoint, smooth } from './path'
 
 const wing = (points: number[]) => {
   const g = new BufferGeometry()
@@ -46,7 +46,7 @@ export function createCreatures() {
   const petal = wing([
     0, 0, 0, 0.075, 0, 0.1, -0.012, 0, 0.115, 0, 0, 0, -0.012, 0, 0.115, -0.085, 0, 0.062,
   ])
-  const HAUNTS = [5, 11, 19, 27, 49, 97, 118, 146, 171]
+  const HAUNTS = [5, 11, 19, 27, 49, 97, 118, 146, 171].map(paced)
   const flies = HAUNTS.map((s, i) => ({
     ...pair(petal, morpho),
     i,
@@ -68,7 +68,7 @@ export function createCreatures() {
       // the flock circles out over the valley, and goes to ground when it rains
       const out = 1 - smooth(0.05, 0.5, mood.rain)
       birds.forEach(({ body, wings, i }) => {
-        body.visible = out > 0.02 && s > 14
+        body.visible = out > 0.02 && s > paced(14)
         if (!body.visible) return
         const at = (t: number, v: Vector3) => {
           const a = t * 0.13 + i * 0.16 + rnd(i) * 0.5,

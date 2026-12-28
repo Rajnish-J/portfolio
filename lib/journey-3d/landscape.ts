@@ -26,6 +26,7 @@ import {
   fromRavine,
   groundY,
   mix,
+  paced,
   pathZ,
   rnd,
   sAt,
@@ -129,7 +130,7 @@ const WILDS = [
   [172, 0.3, 0.35, 0.8, 8.5],
   [198, 0.24, 0.3, 0.7, 10],
   [290, 0.4, 0.3, 0.7, 16],
-]
+].map(([s, ...rest]) => [paced(s), ...rest])
 function wildsAt(s: number) {
   let i = 1
   while (i < WILDS.length - 1 && s > WILDS[i][0]) i++
@@ -157,7 +158,7 @@ const many = (n: number, make: (seed: number) => BufferGeometry) =>
 const KINDS: Kind[] = [
   {
     grow: [11, 13.5, 16].map((h) => (seed) => canopyTree(seed, h)),
-    count: 1100,
+    count: 900,
     layer: 'canopy',
     verge: 0,
     spread: 60,
@@ -168,7 +169,7 @@ const KINDS: Kind[] = [
   },
   {
     grow: [5, 7, 9].map((h) => (seed) => palm(seed, h)),
-    count: 640,
+    count: 520,
     layer: 'palms',
     verge: 3.4,
     spread: 42,
@@ -179,7 +180,7 @@ const KINDS: Kind[] = [
   },
   {
     grow: many(3, broadleaf),
-    count: 1250,
+    count: 1020,
     layer: 'floor',
     verge: 2.3,
     spread: 26,
@@ -190,7 +191,7 @@ const KINDS: Kind[] = [
   },
   {
     grow: many(3, fern),
-    count: 2400,
+    count: 1950,
     layer: 'floor',
     verge: 1.35,
     spread: 24,
@@ -201,7 +202,7 @@ const KINDS: Kind[] = [
   },
   {
     grow: many(2, grass),
-    count: 2900,
+    count: 2350,
     layer: 'floor',
     verge: 1,
     spread: 22,
@@ -262,7 +263,7 @@ export function createLandscape(shared: Shared, heavy: boolean) {
       const canopy = kind.layer === 'canopy'
       // set back on the far side at first, so mist can gather behind the opening words
       const verge = canopy
-        ? Math.max(wilds.clear, side < 0 ? mix(7.5, 4, smooth(8, 30, x)) : 0)
+        ? Math.max(wilds.clear, side < 0 ? mix(7.5, 4, smooth(paced(8), paced(30), x)) : 0)
         : kind.verge
       const z =
         pathZ(x) +
@@ -270,7 +271,7 @@ export function createLandscape(shared: Shared, heavy: boolean) {
           (verge * mix(1, 1.3, rnd(i + 0.5)) + Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
       if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) continue
       // the higher the road climbs, the lower everything grows
-      const thin = canopy ? mix(1, 0.62, smooth(95, 185, x)) : 1
+      const thin = canopy ? mix(1, 0.62, smooth(paced(95), paced(185), x)) : 1
       const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin
       at.set(x, groundY(x, z), z)
       if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) continue
@@ -296,7 +297,7 @@ export function createLandscape(shared: Shared, heavy: boolean) {
     })
   })
 
-  const rockCount = heavy ? 400 : 180
+  const rockCount = heavy ? 310 : 140
   const rocks = new InstancedMesh(new DodecahedronGeometry(1, 0), rockMaterial, rockCount)
   rocks.count = 0
   rocks.frustumCulled = false
@@ -304,7 +305,11 @@ export function createLandscape(shared: Shared, heavy: boolean) {
     const x = mix(-10, xAt(ROAD_END) + 24, rnd(i * 7.7 + 0.3))
     const side = rnd(i * 6.1 + 4) > 0.5 ? 1 : -1
     // boulders on the high ground, pebbles in the woods, and none of them in the way
-    const r = mix(0.05, mix(0.34, 0.58, smooth(95, 150, x)), Math.pow(rnd(i * 8.3), 3))
+    const r = mix(
+      0.05,
+      mix(0.34, 0.58, smooth(paced(95), paced(150), x)),
+      Math.pow(rnd(i * 8.3), 3),
+    )
     const z = pathZ(x) + side * (0.85 + r * 2.2 + Math.pow(rnd(i * 2.9 + 8), 2) * 11)
     if (fromRavine(x, z) < 8) continue
     q.setFromAxisAngle(new Vector3(rnd(i), 1, rnd(i + 3)).normalize(), rnd(i * 3.3) * 6)
