@@ -42,11 +42,11 @@ const ROUTE = [
   [43.4, 6.4, 9.4, 1.4, -35, 7, 41, 0.8, 14, 100],
   [45, 7, 9, 0.7, -32, 8.5, 41, 0.8, 15, 105],
   // the castle is real now
-  [47.6, 10.5, 5.6, 1.3, -10, 9, 41, 1, 17, 120],
-  [51.2, 9.6, 5, 1.3, -9, 9.5, 40, 1, 18, 130],
+  [47.6, 10.5, 5.6, 1.3, -10, 10, 41, 1, 17, 120],
+  [51.2, 9.6, 5, 1.3, -9, 10.5, 40, 1, 18, 130],
   // you are here
-  [53.6, 9, 9, 1.5, -22, 6, 43, 1, 20, 145],
-  [55.2, 9.6, 9, 1.9, -21, 5.5, 43, 1, 20, 150],
+  [53.6, 9, 9, 1.5, -22, 8.6, 43, 1, 20, 145],
+  [55.2, 9.6, 9, 1.9, -21, 8, 43, 1, 20, 150],
   // so he keeps climbing — rise and let the ridges show
   [58, 17, 9.5, 5, -13, 5.5, 47, 1, 24, 175],
 ]
@@ -93,7 +93,10 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
   const fx = Math.cos(face),
     fz = -Math.sin(face)
 
-  const back = shot.back * (1 + narrow * 0.2)
+  // the jobs with results to show have the most to say: on a tall screen, stand further off and
+  // look higher, so the castle comes out from under the words
+  const wordy = narrow * smooth(45.2, 47.4, T) * (1 - smooth(55.6, 57.4, T))
+  const back = shot.back * (1 + narrow * 0.2 + wordy * 0.5)
   const side = shot.side * (1 - narrow * mix(0.1, 0.5, shot.seek))
   eye.set(base.x - fx * back - fz * side, base.y + shot.up, base.z - fz * back + fx * side)
   eye.y = Math.max(eye.y, groundY(eye.x, eye.z) + 0.7)
@@ -102,7 +105,10 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
   const bearing = Math.atan2(-side, back) / RAD
   const centred = Math.min(mix(bearing + 5, bearing * 0.45, shot.seek), bearing + 9)
   const pan = mix(shot.pan, centred, narrow)
-  const tilt = shot.tilt + narrow * mix(0.5, 7, shot.seek) * smooth(-7, 3, shot.tilt)
+  const tilt =
+    shot.tilt +
+    narrow * mix(0.5, 7, shot.seek) * smooth(-7, 3, shot.tilt) +
+    wordy * mix(0.5, 3, smooth(51.6, 53.6, T))
   return {
     yaw: face - pan * RAD,
     pitch: tilt * RAD,

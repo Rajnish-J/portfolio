@@ -250,6 +250,10 @@ export function createJourneyWorld(
     setMoment(T: number) {
       goal = T
     },
+    /* Arrive at the current moment at once, unseen: for a jump rather than a scroll. */
+    settle() {
+      for (let i = 0; i < 70; i++) advance(1 / 30, false)
+    },
     setPointer(x: number, y: number) {
       pointer = { x, y }
     },

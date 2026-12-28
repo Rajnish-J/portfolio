@@ -2,6 +2,9 @@ import { Bot, BrainCircuit, Castle, Code2, GraduationCap, MapPin, Sparkles } fro
 import type { LucideIcon } from 'lucide-react'
 import { journey } from '@/lib/portfolio-data'
 
+/* One outcome worth reading from across the room: `value` large, `label` finishing the phrase. */
+export type Result = { value: string; label: string }
+
 export type JourneyStep = {
   id: string
   date: string
@@ -10,6 +13,7 @@ export type JourneyStep = {
   summary: string
   icon: LucideIcon
   details?: string[]
+  results?: Result[]
 }
 
 const earlyJourney: JourneyStep[] = [
@@ -81,6 +85,7 @@ export const journeyStory: JourneyStep[] = [
     company: item.company,
     summary: item.summary,
     details: item.details,
+    results: item.results,
     icon: BrainCircuit,
   })),
   {
