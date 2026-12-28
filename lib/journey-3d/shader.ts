@@ -45,7 +45,12 @@ export function mossy(material: Material, moss: { value: unknown }) {
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        { ${WORLD} vMossAt = placed.xyz; vSky = normalize(mat3(modelMatrix) * normal).y; }`,
+        { ${WORLD} vMossAt = placed.xyz; 
+          vec3 facing = normal;
+          #ifdef USE_INSTANCING
+            facing = mat3(instanceMatrix) * facing;
+          #endif
+          vSky = normalize(mat3(modelMatrix) * facing).y; }`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(

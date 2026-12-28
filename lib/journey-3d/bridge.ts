@@ -22,9 +22,10 @@ import {
   TorusGeometry,
   TubeGeometry,
   Vector3,
+  type DataTexture,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Plant, asFoliage } from './foliage'
+import { Plant, foliage } from './foliage'
 import type { Palette } from './palette'
 import {
   BRIDGE_HALF,
@@ -49,7 +50,7 @@ import { ribbon, softDisc } from './water'
 
 const RAIL = 0.74
 
-export function createBridge(time: { value: number }) {
+export function createBridge(time: { value: number }, leaves: DataTexture) {
   const group = new Group()
   const along = (u: number, side: number, up: number) => {
     const x = X_BRIDGE + u * BRIDGE_HALF
@@ -163,8 +164,7 @@ export function createBridge(time: { value: number }) {
   group.add(uprights, blocks)
 
   /* ---------- creepers ---------- */
-  const leaf = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
-  asFoliage(leaf, time)
+  const { material: leaf, shadow } = foliage(time, leaves) // its own, for it gives with the bridge
   sagging(leaf)
   const growth = new Plant()
   for (let i = 0; i < 20; i++) {
@@ -176,6 +176,7 @@ export function createBridge(time: { value: number }) {
   const creepers = new InstancedMesh(growth.build(), leaf, 1)
   creepers.setMatrixAt(0, new Matrix4())
   creepers.castShadow = true
+  creepers.customDepthMaterial = shadow
   creepers.frustumCulled = false
   group.add(creepers)
 

@@ -25,6 +25,7 @@ import {
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { Palette } from './palette'
+import { gustAt, wind } from './wind'
 import {
   BRIDGE_HALF,
   LANDMARKS,
@@ -188,7 +189,7 @@ export function createRobot(heavy: boolean) {
     top: new Vector3(),
     step(walker: number, resting: boolean, time: number, dt: number) {
       // out of sight either way, so nothing to work out
-      group.visible = walker > WAKE - 34 && walker < STOP + 22
+      group.visible = walker < STOP + 22 // from the start: it can be seen from a long way off
       if (!group.visible) {
         s = NaN
         return
@@ -232,7 +233,12 @@ export function createRobot(heavy: boolean) {
       )
       head.position.y = mix(0.262, 0.3, awake)
       const wag = parked * awake * Math.sin(time * 7) * 0.4
-      antenna.rotation.set(wag + Math.sin(time * 3.1) * 0.05, 0, 0.12 + busy * 0.22)
+      const blow = wind.value * gustAt(root.position.x, root.position.z, time)
+      antenna.rotation.set(
+        wag + Math.sin(time * 5.3) * 0.06 * blow,
+        0,
+        0.1 + busy * 0.2 + blow * 0.2,
+      )
       const blink = Math.sin(time * 0.9) > 0.994 ? 0.15 : 1
       lamp.color.lerpColors(asleep, glow, awake * blink)
 

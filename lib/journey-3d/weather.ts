@@ -231,14 +231,19 @@ export function createWeather(heavy: boolean, from: Vector3) {
   /* ---------- ground mist ---------- */
   const WISPS = heavy ? 30 : 12
   const wispAt = new Float32BufferAttribute(new Float32Array(WISPS * 3), 3)
+  const wispTone = new Float32BufferAttribute(new Float32Array(WISPS * 4).fill(1), 4)
   const wispMaterial = new PointsMaterial({
     size: 7.5,
+    vertexColors: true,
     map: disc,
     transparent: true,
     depthWrite: false,
     fog: false,
   })
-  const wisps = new Points(new BufferGeometry().setAttribute('position', wispAt), wispMaterial)
+  const wisps = new Points(
+    new BufferGeometry().setAttribute('position', wispAt).setAttribute('color', wispTone),
+    wispMaterial,
+  )
   wisps.frustumCulled = false
   wisps.renderOrder = 4
   group.add(wisps)
@@ -297,6 +302,7 @@ export function createWeather(heavy: boolean, from: Vector3) {
   group.add(night)
 
   let dark = false,
+    blown = 0,
     flash = 0
   return {
     group,
@@ -356,13 +362,17 @@ export function createWeather(heavy: boolean, from: Vector3) {
       if (dark) wispMaterial.color.multiplyScalar(1.8)
       wispMaterial.opacity = mood.haze * (dark ? 0.2 : 0.3)
       const span = 44
+      blown += dt * mood.wind // added up, so that a change of wind is not a change of place
       for (let i = 0; i < WISPS; i++) {
-        const lane = rnd(i * 2.3) * span - time * mix(0.1, 0.35, rnd(i)) * mood.wind
-        const x = walker.x - 12 + ((((lane - walker.x) % span) + span) % span)
+        const lane = rnd(i * 2.3) * span - blown * mix(0.15, 0.5, rnd(i))
+        const along = (((lane - walker.x) % span) + span) % span
+        const x = walker.x - 12 + along
+        // gathers and thins again, rather than being there and not
+        wispTone.setW(i, smooth(0, 9, along) * smooth(0, 14, span - along))
         const z = pathZ(x) - mix(3.5, 17, rnd(i * 4.9)) // always behind the traveller
         wispAt.setXYZ(i, x, groundY(x, z) + mix(0.6, 1.9, rnd(i * 6.1)), z)
       }
-      wispAt.needsUpdate = true
+      wispAt.needsUpdate = wispTone.needsUpdate = true
 
       if (dark) {
         night.position.copy(eye)

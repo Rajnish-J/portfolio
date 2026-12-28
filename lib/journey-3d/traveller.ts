@@ -50,6 +50,7 @@ import {
   walkY,
 } from './path'
 import { stageAt } from './stages'
+import { gustAt } from './wind'
 
 const TAU = Math.PI * 2
 const THIGH = 0.43,
@@ -617,7 +618,7 @@ export function createTraveller() {
       lean * mix(0.75, 0.3, crouch) + gaze * 0.16 + 0.015 * breath,
     )
     lantern.rotation.set(
-      Math.sin(cycle + 0.8) * 0.16 * moving + Math.sin(time * 1.9) * 0.03,
+      Math.sin(cycle + 0.8) * 0.16 * moving + Math.sin(time * 1.9) * 0.03 * wind,
       0,
       lean + Math.sin(cycle * 2) * 0.2 * moving,
     )
@@ -752,6 +753,7 @@ export function createTraveller() {
     spine.localToWorld(anchor.set(-0.045, 0.5, 0.075))
     spine.localToWorld(body.set(-0.16, 0.24, 0))
     const h = Math.min(dt, 1 / 30)
+    const blow = gustAt(anchor.x, anchor.z, t) // the same one that is in the grass around them
     if (chain[0].now.distanceTo(anchor) > 1.5 || chain[0].now.lengthSq() === 0)
       chain.forEach((c, i) => {
         c.now.copy(anchor).addScaledVector(fwd, -i * LINK)
@@ -762,7 +764,7 @@ export function createTraveller() {
       tmp.copy(c.now)
       c.now.addScaledVector(tmp.clone().sub(c.was), 0.93)
       c.was.copy(tmp)
-      const gust = 3.4 + 2.6 * Math.sin(t * 1.3) + 1.6 * Math.sin(t * 3.7 + i * 0.5)
+      const gust = 1.2 + 7.2 * blow + 1.4 * Math.sin(t * 3.7 + i * 0.5)
       c.now.x -= gust * wind * h * h
       c.now.y += (-5.2 + 1.9 * Math.sin(t * 5.1 - i * 0.9)) * h * h
       c.now.z += (1.5 + 2.4 * Math.sin(t * 4.3 - i * 0.8)) * Math.sqrt(wind) * h * h

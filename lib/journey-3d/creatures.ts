@@ -13,6 +13,7 @@ import {
 } from 'three'
 import type { Mood } from './moods'
 import { damp, mix, paced, rnd, roadPoint, smooth } from './path'
+import { DOWNWIND, gustAt } from './wind'
 
 const wing = (points: number[]) => {
   const g = new BufferGeometry()
@@ -68,8 +69,11 @@ export function createCreatures() {
       // the flock circles out over the valley, and goes to ground when it rains
       const out = 1 - smooth(0.05, 0.5, mood.rain)
       birds.forEach(({ body, wings, i }) => {
-        body.visible = out > 0.02 && s > paced(14)
+        // they come over the trees as the road opens, small at first
+        const here = smooth(0, 0.3, out) * smooth(paced(10), paced(26), s)
+        body.visible = here > 0.01
         if (!body.visible) return
+        body.scale.setScalar(here)
         const at = (t: number, v: Vector3) => {
           const a = t * 0.13 + i * 0.16 + rnd(i) * 0.5,
             r = 21 + rnd(i * 3) * 9
@@ -91,14 +95,17 @@ export function createCreatures() {
       flies.forEach((fly) => {
         const { body, wings, i, home } = fly
         const near = Math.abs(s - fly.s)
-        body.visible = near < 34 && mood.rain < 0.3
+        const here = (1 - smooth(15, 26, near)) * (1 - smooth(0.05, 0.3, mood.rain))
+        body.visible = here > 0.01
         if (!body.visible) return
+        body.scale.setScalar(here)
+        const shove = gustAt(home.x, home.z, time) * mood.wind
         fly.startled = damp(fly.startled, near < 2.2 ? 1 : 0, near < 2.2 ? 2.2 : 0.5, dt)
         const t = time * mix(0.6, 1, rnd(i)) + i * 9
         to.set(
-          home.x + Math.sin(t * 0.7) * 0.9 + Math.sin(t * 2.3) * 0.2,
+          home.x + Math.sin(t * 0.7) * 0.9 + Math.sin(t * 2.3) * 0.2 + DOWNWIND.x * shove * 0.5,
           home.y + 0.95 + Math.sin(t * 1.1) * 0.35 + Math.sin(t * 3.7) * 0.1 + fly.startled * 1.5,
-          home.z + Math.cos(t * 0.6) * 0.6 - fly.startled * 0.7,
+          home.z + Math.cos(t * 0.6) * 0.6 - fly.startled * 0.7 + DOWNWIND.z * shove * 0.5,
         )
         ahead.subVectors(to, body.position)
         if (ahead.lengthSq() > 1e-7) body.rotation.y = Math.atan2(-ahead.z, ahead.x)

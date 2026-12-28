@@ -1,6 +1,7 @@
 /* Assembles the scene and runs its loop. Plain three.js on purpose: nothing here changes at
    React's pace, and leaving the React renderer out roughly halves what the page downloads. */
 
+import './air'
 import {
   AdditiveBlending,
   BufferGeometry,
@@ -29,9 +30,11 @@ import { applyFrame, frameAt } from './camera'
 import { createCastle } from './castle'
 import { createClock } from './clock'
 import { createCreatures } from './creatures'
-import { wind } from './foliage'
+import { createDebris } from './debris'
+import { foliage } from './foliage'
 import { createGateway } from './gateway'
 import { createLandscape } from './landscape'
+import { leafTexture } from './leaves'
 import { moodAt } from './moods'
 import { palettes, type Palette } from './palette'
 import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
@@ -40,6 +43,7 @@ import { createRobot } from './robot'
 import { createTraveller } from './traveller'
 import { softDisc } from './water'
 import { createWeather } from './weather'
+import { gustAt, wind } from './wind'
 
 const PRINTS = 90
 
@@ -67,7 +71,7 @@ export function createJourneyWorld(
   // morning sun from beyond the castle, so shadows run back toward the reader
   const sun = new DirectionalLight()
   sun.castShadow = true
-  sun.shadow.mapSize.setScalar(heavy ? 2048 : 1024)
+  sun.shadow.mapSize.setScalar(heavy ? 1536 : 1024)
   sun.shadow.bias = -0.0006
   sun.shadow.normalBias = 0.012
   const reach = heavy ? 28 : 18
@@ -87,15 +91,18 @@ export function createJourneyWorld(
   scene.add(sun, sun.target, fill, ember)
 
   const shared = { time: { value: 0 } }
-  const landscape = createLandscape(shared, heavy)
+  const leaves = leafTexture(heavy),
+    green = foliage(shared.time, leaves)
+  const landscape = createLandscape(green, heavy)
   const castle = createCastle(shared.time, heavy)
   const ridges = createRidges()
-  const gateway = createGateway()
-  const bridge = createBridge(shared.time)
+  const gateway = createGateway(green)
+  const bridge = createBridge(shared.time, leaves)
   const traveller = createTraveller()
   const robot = createRobot(heavy)
   const weather = createWeather(heavy, SUN_FROM)
   const creatures = createCreatures()
+  const debris = createDebris(heavy)
   scene.add(
     ridges.group,
     landscape.group,
@@ -106,6 +113,7 @@ export function createJourneyWorld(
     robot.group,
     weather.group,
     creatures.group,
+    debris.group,
   )
 
   /* ---------- footprints ---------- */
@@ -142,11 +150,38 @@ export function createJourneyWorld(
   const MOTES = heavy ? 260 : 110
   const moteAt = new Float32Array(MOTES * 3)
   const motes = new Points(
-    new BufferGeometry().setAttribute('position', new Float32BufferAttribute(moteAt, 3)),
-    new PointsMaterial({ size: 0.055, map: softDisc(), transparent: true, depthWrite: false }),
+    new BufferGeometry()
+      .setAttribute('position', new Float32BufferAttribute(moteAt, 3))
+      .setAttribute('color', new Float32BufferAttribute(new Float32Array(MOTES * 4).fill(1), 4)),
+    new PointsMaterial({
+      size: 0.055,
+      map: softDisc(),
+      transparent: true,
+      depthWrite: false,
+      vertexColors: true,
+    }),
   )
   motes.frustumCulled = false
   scene.add(motes)
+
+  /* The square of shadow keeps up with the traveller in whole steps of its own grain, or the edge
+     of every shadow in it would crawl as they walk. */
+  const grain = (reach * 2) / sun.shadow.mapSize.x
+  const level = new Vector3(),
+    upright = new Vector3(),
+    beam = new Vector3()
+  const aimSun = (walker: Vector3) => {
+    beam.copy(SUN_FROM).normalize()
+    level.crossVectors(up, beam).normalize()
+    upright.crossVectors(beam, level)
+    const target = sun.target.position.copy(walker)
+    target.x += 7
+    for (const axis of [level, upright]) {
+      const along = target.dot(axis)
+      target.addScaledVector(axis, Math.round(along / grain) * grain - along)
+    }
+    sun.position.copy(target).add(SUN_FROM)
+  }
 
   const cloud = new Color()
   const eye = new Vector3(),
@@ -161,6 +196,9 @@ export function createJourneyWorld(
     palette: Palette = palettes.light,
     shownSky = ''
   const drift = { x: 0, y: 0 }
+  let carried = 0 // how far the wind has taken what floats on it
+  /* 0 at either end of 0..1, and 1 for most of the way between. */
+  const rim = (u: number) => smooth(0, 0.15, u) * smooth(0, 0.15, 1 - u)
 
   /* One tick of the world. `draw` is off when fast-forwarding. */
   function advance(dt: number, draw = true) {
@@ -188,12 +226,12 @@ export function createJourneyWorld(
 
     roadPoint(s, 0, at)
     ridges.group.position.copy(at)
-    sun.target.position.copy(at).x += 7
-    sun.position.copy(sun.target.position).add(SUN_FROM)
+    aimSun(at)
 
     /* ---------- light and weather ---------- */
     weather.update(mood, at, eye, time, dt)
     creatures.update(s, at, mood, time, dt)
+    debris.update(at, time, dt)
     // a stroke lights the cloud as well; everything below takes its air from the same colour
     mood.sky.lerp(cloud, weather.flash * 0.4)
     sky.copy(mood.sky)
@@ -223,16 +261,18 @@ export function createJourneyWorld(
     }
 
     const p = motes.geometry.attributes.position as Float32BufferAttribute
+    const tone = motes.geometry.attributes.color as Float32BufferAttribute
     const wrap = (v: number, size: number) => ((v % size) + size) % size
+    // carried on the wind, and gone from sight before they are carried round again
+    carried += dt * wind.value * (0.25 + 0.9 * gustAt(at.x, at.z, time))
     for (let i = 0; i < MOTES; i++) {
-      p.setXYZ(
-        i,
-        at.x - 7 + wrap(rnd(i) * 22 - time * (0.12 + rnd(i * 3) * 0.2) - at.x, 22),
-        at.y + wrap(rnd(i * 1.7) * 5 - time * 0.07 + Math.sin(time * 0.6 + i) * 0.1, 5),
-        at.z - 8 + wrap(rnd(i * 2.9) * 16 + Math.sin(time * 0.3 + i) * 0.4 - at.z, 16),
-      )
+      const x = wrap(rnd(i) * 22 - carried * (0.6 + rnd(i * 3) * 0.7) - at.x, 22),
+        y = wrap(rnd(i * 1.7) * 5 - time * 0.07 + Math.sin(time * 0.6 + i) * 0.1, 5),
+        z = wrap(rnd(i * 2.9) * 16 + carried * 0.3 + Math.sin(time * 0.3 + i) * 0.4 - at.z, 16)
+      p.setXYZ(i, at.x - 7 + x, at.y + y, at.z - 8 + z)
+      tone.setW(i, rim(x / 22) * rim(y / 5) * rim(z / 16))
     }
-    p.needsUpdate = true
+    p.needsUpdate = tone.needsUpdate = true
     if (draw) renderer.render(scene, camera)
   }
 
@@ -256,6 +296,10 @@ export function createJourneyWorld(
       goal = T
     },
     /* Where the traveller is, on the same clock. */
+    /* The gust passing the traveller, 0 for still air and about 2.6 at the height of the storm. */
+    get gust() {
+      return wind.value * gustAt(at.x, at.z, time)
+    },
     get moment() {
       return moment
     },
@@ -288,6 +332,7 @@ export function createJourneyWorld(
       castle.paint(p, dark)
       traveller.paint(p)
       robot.paint(p)
+      debris.paint(p)
       weather.paint(dark)
       creatures.paint(dark)
     },
@@ -318,6 +363,7 @@ export function createJourneyWorld(
         if (o instanceof InstancedMesh) o.dispose()
       })
       weather.dispose()
+      green.shadow.dispose()
       sun.dispose()
       renderer.dispose()
     },

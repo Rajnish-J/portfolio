@@ -4,9 +4,8 @@ import {
   BufferAttribute,
   type BufferGeometry,
   Color,
-  DodecahedronGeometry,
-  DoubleSide,
   Group,
+  IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -17,7 +16,8 @@ import {
 } from 'three'
 import type { Palette } from './palette'
 import { sightLines } from './camera'
-import { asFoliage, broadleaf, canopyTree, fern, grass, palm } from './foliage'
+import { broadleaf, canopyTree, fern, type foliage, grass, palm, shrub } from './foliage'
+import { mossy } from './shader'
 import {
   PATH_GLSL,
   ROAD_END,
@@ -33,8 +33,6 @@ import {
   smooth,
   xAt,
 } from './path'
-
-export type Shared = { time: { value: number } }
 
 function buildGround(detail: number) {
   const x0 = X_START,
@@ -102,7 +100,20 @@ function buildGround(detail: number) {
         // steep ground sheds its cover and shows rock
         float bare = 1.0 - smoothstep(0.62, 0.86, vFlat + (grain(vLand * 0.9) - 0.5) * 0.16);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(uMoss, uCrag * (0.7 + 0.5 * grain(vLand * 3.0)), 0.35 + 0.65 * grain(vLand * 0.7)), bare);
-        diffuseColor.rgb *= 0.95 + 0.1 * grain(vLand * 1.1) + 0.04 * grain(vLand * 24.0);`,
+        diffuseColor.rgb *= 0.95 + 0.1 * grain(vLand * 1.1);
+        // close to, the green is blades and the rest is what has fallen on it. Both go as soon as
+        // they are finer than the screen can show, or they would shimmer
+        float fine = max(length(dFdx(vLand)), length(dFdy(vLand)));
+        float close = 1.0 - smoothstep(0.012, 0.05, fine);
+        float green = smoothstep(0.6, 1.3, off) * (1.0 - bare);
+        float blades = grain(vec2(vLand.x * 34.0 + vLand.y * 9.0, vLand.y * 11.0)) * 0.6
+          + grain(vec2(vLand.x * 13.0, vLand.y * 41.0 - vLand.x * 12.0)) * 0.4;
+        diffuseColor.rgb *= 1.0 + close * mix(0.16, 0.62, green) * (blades - 0.5);
+        float fallen = smoothstep(0.76, 0.84, grain(vLand * vec2(9.0, 14.0) + 7.0))
+          * smoothstep(0.42, 0.62, grain(vLand * 0.8 + 3.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb,
+          vec3(0.26, 0.15, 0.055) * (0.6 + 0.9 * grain(vLand * 5.0)) * max(diffuseColor.g * 5.0, 0.4),
+          fallen * (1.0 - smoothstep(0.03, 0.1, fine)) * mix(0.7, 0.35, green));`,
       )
   }
   const mesh = new Mesh(g, material)
@@ -148,6 +159,7 @@ type Kind = {
   verge: number // nearest it comes to the middle of the road; the canopy asks WILDS
   spread: number // and how far out it reaches
   hug: number // above 1, crowds toward the road where it will be seen
+  drifts?: boolean // grows in patches, thinning out at their edges, not evenly all over
   size: [number, number]
   crown: [number, number] // height and radius of the part that could block a view
   shadow: boolean
@@ -190,6 +202,17 @@ const KINDS: Kind[] = [
     shadow: true,
   },
   {
+    grow: many(3, shrub),
+    count: 620,
+    layer: 'floor',
+    verge: 2.7,
+    spread: 34,
+    hug: 1.5,
+    size: [0.7, 1.7],
+    crown: [1.1, 1.1],
+    shadow: true,
+  },
+  {
     grow: many(3, fern),
     count: 1950,
     layer: 'floor',
@@ -202,27 +225,78 @@ const KINDS: Kind[] = [
   },
   {
     grow: many(2, grass),
-    count: 2350,
+    count: 21000,
     layer: 'floor',
-    verge: 1,
+    verge: 0.95,
     spread: 22,
-    hug: 2,
-    size: [0.6, 1.35],
+    hug: 1.9,
+    drifts: true,
+    size: [0.45, 1.35],
     crown: [0.4, 0.4],
     shadow: false,
   },
 ]
 
+/* Weathered stone: round once, split and worn since. */
+function boulder() {
+  const g = new IcosahedronGeometry(1, 2)
+  const p = g.attributes.position
+  const v = new Vector3()
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i)
+    const bulge =
+      0.16 * Math.sin(v.x * 2.7 + 1) * Math.sin(v.y * 3.1 + 2) +
+      0.1 * Math.sin(v.z * 5.3 + v.x * 3.7) +
+      0.04 * Math.sin(v.y * 11 + v.z * 9)
+    v.multiplyScalar(1 + bulge)
+    // flats, where pieces have come away
+    for (const [x, y, z, d] of SPLITS) {
+      const over = v.x * x + v.y * y + v.z * z - d
+      if (over > 0) v.set(v.x - x * over * 0.85, v.y - y * over * 0.85, v.z - z * over * 0.85)
+    }
+    p.setXYZ(i, v.x, v.y, v.z)
+  }
+  // the faces share corners in place only: weld the normals by hand
+  g.computeVertexNormals()
+  const n = g.attributes.normal,
+    sums = new Map<string, Vector3>()
+  const key = (i: number) =>
+    `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`
+  for (let i = 0; i < p.count; i++) {
+    const sum = sums.get(key(i)) ?? new Vector3()
+    sums.set(key(i), sum.add(v.fromBufferAttribute(n, i)))
+  }
+  for (let i = 0; i < p.count; i++) {
+    v.copy(sums.get(key(i))!).normalize()
+    n.setXYZ(i, v.x, v.y, v.z)
+  }
+  return g
+}
+const SPLITS = [
+  [0.8, 0.6, 0, 0.72],
+  [-0.48, 0.64, 0.6, 0.78],
+  [0, 0.28, -0.96, 0.74],
+  [-0.9, -0.1, -0.42, 0.8],
+]
+
+/* 0..1, how thickly the grass stands at a place. */
+const meadow = (x: number, z: number) =>
+  smooth(
+    -1,
+    0.65,
+    Math.sin(x * 0.42 + 1.3 * Math.sin(z * 0.31)) * Math.sin(z * 0.55 + x * 0.17 + 2) +
+      0.5 * Math.sin(x * 1.1 + z * 0.8),
+  )
+
 const STRETCH = 48 // metres of jungle per batch, so what is out of frame is never drawn
 
-export function createLandscape(shared: Shared, heavy: boolean) {
+export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolean) {
   const group = new Group()
   const ground = buildGround(heavy ? 1.15 : 0.75)
   group.add(ground.mesh)
 
-  const leafMaterial = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
-  asFoliage(leafMaterial, shared.time)
-  const rockMaterial = new MeshLambertMaterial({ flatShading: true })
+  const rockMaterial = new MeshLambertMaterial()
+  mossy(rockMaterial, ground.moss)
 
   const lines = heavy ? sightLines(0) : [...sightLines(0), ...sightLines(1)]
   const near = new Vector3(),
@@ -269,10 +343,12 @@ export function createLandscape(shared: Shared, heavy: boolean) {
         pathZ(x) +
         side *
           (verge * mix(1, 1.3, rnd(i + 0.5)) + Math.pow(rnd(i * 2.17 + 11), kind.hug) * kind.spread)
+      const lush = kind.drifts ? meadow(x, z) : 1
+      if (rnd(i * 9.1 + 7) > lush) continue
       if (fromRavine(x, z) < (canopy ? 10.5 : 8.2)) continue
       // the higher the road climbs, the lower everything grows
       const thin = canopy ? mix(1, 0.62, smooth(paced(95), paced(185), x)) : 1
-      const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin
+      const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin * mix(0.6, 1, lush)
       at.set(x, groundY(x, z), z)
       if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) continue
       q.setFromAxisAngle(up, rnd(i * 4.4) * Math.PI * 2)
@@ -285,12 +361,14 @@ export function createLandscape(shared: Shared, heavy: boolean) {
       batch.hues.push(hue.setRGB(b * mix(0.88, 1.14, rnd(i * 2.9)), b, b * 0.94).clone())
     }
     batches.forEach(({ variant, list, hues }) => {
-      const plants = new InstancedMesh(geometries[variant], leafMaterial, list.length)
+      const plants = new InstancedMesh(geometries[variant], green.material, list.length)
+      plants.customDepthMaterial = green.shadow
       list.forEach((m, i) => {
         plants.setMatrixAt(i, m)
         plants.setColorAt(i, hues[i])
       })
       plants.computeBoundingSphere()
+      plants.boundingSphere!.radius += 2 // room to blow about in
       plants.castShadow = kind.shadow
       plants.receiveShadow = true
       group.add(plants)
@@ -298,7 +376,7 @@ export function createLandscape(shared: Shared, heavy: boolean) {
   })
 
   const rockCount = heavy ? 310 : 140
-  const rocks = new InstancedMesh(new DodecahedronGeometry(1, 0), rockMaterial, rockCount)
+  const rocks = new InstancedMesh(boulder(), rockMaterial, rockCount)
   rocks.count = 0
   rocks.frustumCulled = false
   for (let i = 0; i < rockCount; i++) {
@@ -332,7 +410,7 @@ export function createLandscape(shared: Shared, heavy: boolean) {
       ground.trail.value.set(p.trail)
       ground.crag.value.set(p.rock)
       ground.moss.value.set(p.moss)
-      leafMaterial.color.set(p.leaf)
+      green.material.color.set(p.leaf)
       rockMaterial.color.set(p.rock)
     },
   }

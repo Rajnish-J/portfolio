@@ -1,37 +1,65 @@
-/* The plants, modelled in metres and grown from a seed so no two variants match. Each vertex
-   carries its own colour and a `sway`: 0 where the plant is rooted, 1 at a leaf's tip. */
+/* The plants, modelled in metres and grown from a seed so no two variants match: a few curved or
+   crossed surfaces each, cut to shape by the drawings in leaves.ts. Every vertex carries its own
+   colour, and a `flex`: how freely it moves (0 where the plant is rooted, 1 at a leaf's tip), and
+   a beat of its own to flutter to. */
 
 import {
   BufferGeometry,
   Color,
+  CustomBlending,
+  DoubleSide,
   Float32BufferAttribute,
   IcosahedronGeometry,
+  MeshDepthMaterial,
+  MeshLambertMaterial,
+  OneFactor,
+  ShaderChunk,
   Vector3,
-  type MeshLambertMaterial,
+  ZeroFactor,
+  type DataTexture,
+  type WebGLProgramParametersWithUniforms,
 } from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { BRIGHT, CELLS, on, type Leaf } from './leaves'
 import { mix, rnd } from './path'
+import { WIND_GLSL, wind } from './wind'
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z)
 const tint = new Color()
+const PLAIN = [on('plain', 0.3, 0.3), on('plain', 0.7, 0.3), on('plain', 0.5, 0.7)]
 
 export class Plant {
   pos: number[] = []
   nor: number[] = []
   col: number[] = []
-  sway: number[] = []
+  uv: number[] = []
+  flex: number[] = []
+  beat = 0
+  light = 0 // 1 while drawing what is too slight to be worth a shadow
 
-  /* `lift` turns the normal skyward: foliage lit as a soft mass rather than as folded card. */
-  tri(p: Vector3[], colour: string, shade: number[], sway: number[], lift = 0) {
+  /* `normal` is one for all three corners, or one each; without it, the face's own. `lift` turns
+     it skyward: foliage lit as a soft mass rather than as folded card. */
+  tri(
+    p: Vector3[],
+    colour: string,
+    shade: number[],
+    sway: number[],
+    lift = 0,
+    uv: number[][] = PLAIN,
+    normal?: Vector3[],
+  ) {
     const n = p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0])).normalize()
     if (lift > 0.3 && n.y < 0) n.negate() // single leaves; solid clumps keep their sides
     n.y += lift
     n.normalize()
     tint.set(colour)
     p.forEach((v, i) => {
+      const m = normal?.[i] ?? n
       this.pos.push(v.x, v.y, v.z)
-      this.nor.push(n.x, n.y, n.z)
+      this.nor.push(m.x, m.y, m.z)
       this.col.push(tint.r * shade[i], tint.g * shade[i], tint.b * shade[i])
-      this.sway.push(sway[i])
+      this.uv.push(uv[i][0], uv[i][1])
+      this.flex.push(sway[i], this.beat, this.light)
     })
   }
 
@@ -39,63 +67,202 @@ export class Plant {
   stem(points: Vector3[], radii: number[], sides: number, colour: string, sway = 0) {
     const ring = (k: number, i: number) => {
       const a = (i / sides) * Math.PI * 2
-      return V(Math.cos(a) * radii[k], 0, Math.sin(a) * radii[k]).add(points[k])
+      const out = V(Math.cos(a), 0, Math.sin(a))
+      return { at: out.clone().multiplyScalar(radii[k]).add(points[k]), out }
     }
     for (let k = 0; k < points.length - 1; k++)
       for (let i = 0; i < sides; i++) {
-        const a = ring(k, i),
-          b = ring(k, i + 1),
-          c = ring(k + 1, i),
-          d = ring(k + 1, i + 1)
-        const s = 0.82 + 0.36 * rnd(i * 3.1 + k)
+        const [a, b, c, d] = [ring(k, i), ring(k, i + 1), ring(k + 1, i), ring(k + 1, i + 1)]
         const w0 = (sway * k) / points.length,
           w1 = (sway * (k + 1)) / points.length
-        this.tri([a, c, b], colour, [s, s, s], [w0, w1, w0])
-        this.tri([b, c, d], colour, [s, s, s], [w0, w1, w1])
+        // the drawing goes twice round, and is turned over at every joint so that it meets itself
+        const u = (n: number) => 1 - Math.abs((((n * 4) / sides) % 2) - 1),
+          v = (n: number) => n % 2
+        const map = [
+          on('bark', u(i), v(k)),
+          on('bark', u(i), v(k + 1)),
+          on('bark', u(i + 1), v(k)),
+          on('bark', u(i + 1), v(k + 1)),
+        ]
+        const s = [1, 1, 1]
+        this.tri(
+          [a.at, c.at, b.at],
+          colour,
+          s,
+          [w0, w1, w0],
+          0,
+          [map[0], map[1], map[2]],
+          [a.out, c.out, b.out],
+        )
+        this.tri(
+          [b.at, c.at, d.at],
+          colour,
+          s,
+          [w0, w1, w1],
+          0,
+          [map[2], map[1], map[3]],
+          [b.out, c.out, d.out],
+        )
       }
   }
 
-  /* A cushion of leaves: dark beneath, bright on top, with blades breaking the outline. */
-  clump(c: Vector3, r: number, squash: number, colour: string, seed: number, sway = 0.35) {
-    const g = new IcosahedronGeometry(1, 1)
-    const p = g.attributes.position
-    const at = (i: number) => {
-      const v = V(p.getX(i), p.getY(i), p.getZ(i))
-      const k = v.x * 3.1 + v.y * 5.3 + v.z * 7.7
-      return v.multiplyScalar(r * (0.84 + 0.3 * rnd(Math.round(k * 50) + seed)))
-    }
-    for (let i = 0; i < p.count; i += 3) {
-      const t = [at(i), at(i + 1), at(i + 2)]
-      const s = t.map((v) => mix(0.6, 1.3, (v.y / r + 1) / 2))
-      t.forEach((v) => (v.y *= squash))
+  /* One flat spray of leaves, `size` across, facing `n`. */
+  spray(
+    at: Vector3,
+    n: Vector3,
+    size: number,
+    turn: number,
+    colour: string,
+    shade: number,
+    sway: number,
+    normal: Vector3,
+    cell: Leaf,
+  ) {
+    const side = V(n.z, 0, -n.x)
+    if (side.lengthSq() < 0.01) side.set(1, 0, 0)
+    side.normalize()
+    const top = side.clone().cross(n).normalize()
+    const c = Math.cos(turn) * size * 0.5,
+      s = Math.sin(turn) * size * 0.5
+    const corner = (x: number, y: number) =>
+      at
+        .clone()
+        .addScaledVector(side, x * c - y * s)
+        .addScaledVector(top, x * s + y * c)
+    const p = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]
+    const uv = [on(cell, 0, 0), on(cell, 1, 0), on(cell, 1, 1), on(cell, 0, 1)]
+    this.beat = rnd(at.x * 3.1 + at.y * 7.7 + at.z * 5.3)
+    for (const [a, b, d] of [
+      [0, 1, 2],
+      [0, 2, 3],
+    ])
+      this.tri(
+        [p[a], p[b], p[d]],
+        colour,
+        [shade, shade, shade],
+        [sway, sway, sway],
+        0,
+        [uv[a], uv[b], uv[d]],
+        [normal, normal, normal],
+      )
+    this.beat = 0
+  }
+
+  /* A mass of leaves: sprays facing every way about a dark heart, lit together as one round thing,
+     dark beneath and bright on top. */
+  clump(
+    c: Vector3,
+    r: number,
+    squash: number,
+    colour: string,
+    seed: number,
+    sway = 0.5,
+    sprays = 30,
+  ) {
+    const heart = new IcosahedronGeometry(r * 0.6, 0).attributes.position
+    for (let i = 0; i < heart.count; i += 3) {
+      const t = [0, 1, 2].map((k) =>
+        V(heart.getX(i + k), heart.getY(i + k) * squash, heart.getZ(i + k)),
+      )
+      const s = t.map((v) => mix(0.26, 0.46, (v.y / r + 1) / 2))
       this.tri(
         t.map((v) => v.add(c)),
         colour,
         s,
-        [sway, sway, sway],
+        [sway * 0.6, sway * 0.6, sway * 0.6],
         0.25,
       )
     }
-    for (let i = 0; i < 22; i++) {
-      const a = rnd(seed + i * 1.9) * Math.PI * 2,
-        e = mix(-0.35, 0.8, rnd(seed + i * 4.7))
-      const d = V(Math.cos(a) * Math.cos(e), Math.sin(e) * squash, Math.sin(a) * Math.cos(e))
-      const side = V(-Math.sin(a), 0.25, Math.cos(a)).multiplyScalar(r * 0.2)
-      const root = c.clone().addScaledVector(d, r * 0.86)
-      const tip = c.clone().addScaledVector(d, r * mix(1.25, 1.5, rnd(seed + i)))
-      tip.y -= r * 0.16
-      const s = mix(0.7, 1.3, (e + 0.35) / 1.15)
-      this.tri(
-        [root.clone().sub(side), tip, root.clone().add(side)],
+    const cell: Leaf = seed % 2 ? 'broad' : 'fine'
+    for (let i = 0; i < sprays; i++) {
+      // evenly over the sphere, less along the underside
+      const y = 1 - ((i + 0.5) / sprays) * 1.72,
+        flat = Math.sqrt(1 - y * y),
+        a = i * 2.39996 + rnd(seed + i) * 0.7
+      const d = V(Math.cos(a) * flat, y, Math.sin(a) * flat)
+      const deep = mix(0.66, 1.02, rnd(seed + i * 3.7))
+      const at = V(d.x * r * deep, d.y * r * deep * squash, d.z * r * deep).add(c)
+      const n = d
+        .clone()
+        .add(V(rnd(seed + i * 1.9) - 0.5, rnd(seed + i * 2.3) - 0.2, rnd(seed + i * 5.9) - 0.5))
+        .normalize()
+      this.light = i % 3 ? 1 : 0
+      const lit = d
+        .clone()
+        .add(V(0, 0.35, 0))
+        .normalize()
+      this.spray(
+        at,
+        n,
+        r * mix(1.0, 1.4, rnd(seed + i * 7.1)),
+        rnd(seed + i * 4.3) * 6.3,
         colour,
-        [s * 0.8, s * 1.1, s * 0.8],
-        [sway, sway + 0.25, sway],
-        0.6,
+        mix(0.56, 1.22, (d.y + 0.75) / 1.75) * mix(0.74, 1.08, (deep - 0.66) / 0.36),
+        sway * mix(0.8, 1.3, rnd(seed + i * 8.3)),
+        lit,
+        cell,
       )
     }
+    this.light = 0
   }
 
-  /* An arching rib with leaflets down both sides: a palm frond, or in miniature a fern's. */
+  /* A surface along an arching rib, creased down the middle: a frond or a broad blade. */
+  private arch(
+    rib: (t: number) => Vector3,
+    yaw: number,
+    wide: number,
+    fold: number,
+    steps: number,
+    cell: Leaf,
+    colour: string,
+  ) {
+    const dx = Math.cos(yaw),
+      dz = Math.sin(yaw)
+    const row = (k: number) => {
+      const t = k / steps,
+        m = rib(t)
+      return {
+        t,
+        m,
+        l: V(m.x - dz * wide, m.y + fold, m.z + dx * wide),
+        r: V(m.x + dz * wide, m.y + fold, m.z - dx * wide),
+      }
+    }
+    this.beat = rnd(yaw * 7.3 + wide)
+    for (let k = 0; k < steps; k++) {
+      const a = row(k),
+        b = row(k + 1)
+      const s = mix(0.62, 1.08, a.t),
+        e = mix(0.62, 1.08, b.t)
+      const edge = (u: number, t: number) => on(cell, u, t)
+      const t0 = a.t * a.t,
+        t1 = b.t * b.t
+      // left half, then right, the right a shade darker so the crease shows
+      this.tri([a.l, b.l, a.m], colour, [s, e, s], [t0, t1, t0], 0.7, [
+        edge(0, a.t),
+        edge(0, b.t),
+        edge(0.5, a.t),
+      ])
+      this.tri([a.m, b.l, b.m], colour, [s, e, e], [t0, t1, t1], 0.7, [
+        edge(0.5, a.t),
+        edge(0, b.t),
+        edge(0.5, b.t),
+      ])
+      this.tri([a.m, b.m, a.r], colour, [s, e, s * 0.86], [t0, t1, t0], 0.7, [
+        edge(0.5, a.t),
+        edge(0.5, b.t),
+        edge(1, a.t),
+      ])
+      this.tri([a.r, b.m, b.r], colour, [s * 0.86, e, e * 0.86], [t0, t1, t1], 0.7, [
+        edge(1, a.t),
+        edge(0.5, b.t),
+        edge(1, b.t),
+      ])
+    }
+    this.beat = 0
+  }
+
+  /* An arching frond, `wide` to each side, its leaflets hanging from the rib. */
   frond(
     o: Vector3,
     yaw: number,
@@ -103,43 +270,18 @@ export class Plant {
     rise: number,
     droop: number,
     wide: number,
-    pairs: number,
+    steps: number,
     colour: string,
+    cell: Leaf = 'palm',
   ) {
-    const dx = Math.cos(yaw),
-      dz = Math.sin(yaw)
     const rib = (t: number) => {
       const out = len * (t - 0.14 * t * t)
-      return V(o.x + dx * out, o.y + rise * t - droop * t * t, o.z + dz * out)
+      return V(o.x + Math.cos(yaw) * out, o.y + rise * t - droop * t * t, o.z + Math.sin(yaw) * out)
     }
-    for (let i = 0; i < pairs; i++) {
-      const t0 = 0.1 + (0.86 * i) / pairs,
-        t1 = t0 + 0.8 / pairs
-      const a = rib(t0),
-        b = rib(t1)
-      const w = wide * Math.pow(Math.sin(Math.PI * Math.min(0.97, 0.16 + t0 * 0.84)), 0.8)
-      for (const s of [-1, 1]) {
-        const tip = rib(Math.min(1.06, t1 + 0.12))
-        tip.x += -dz * w * s
-        tip.z += dx * w * s
-        tip.y -= w * 0.42
-        const g = mix(0.72, 1.2, t0) * (s > 0 ? 1 : 0.86)
-        this.tri([a, tip, b], colour, [g * 0.7, g * 1.15, g * 0.8], [t0, t1 + 0.1, t1], 0.7)
-      }
-    }
-    const tip = rib(1.06),
-      a = rib(0.9)
-    const e = wide * 0.12
-    this.tri(
-      [V(a.x - dz * e, a.y, a.z + dx * e), tip, V(a.x + dz * e, a.y, a.z - dx * e)],
-      colour,
-      [1, 1.2, 1],
-      [0.9, 1, 0.9],
-      0.7,
-    )
+    this.arch(rib, yaw, wide, -wide * 0.36, steps, cell, colour)
   }
 
-  /* One broad blade, folded along its rib, like a banana leaf. */
+  /* One broad blade, folded up along its rib, like a banana leaf. */
   blade(
     o: Vector3,
     yaw: number,
@@ -149,34 +291,17 @@ export class Plant {
     wide: number,
     colour: string,
   ) {
-    const dx = Math.cos(yaw),
-      dz = Math.sin(yaw)
-    const N = 5
-    const row = (k: number) => {
-      const t = k / N
+    const rib = (t: number) => {
       const out = len * (t - 0.18 * t * t)
-      const m = V(o.x + dx * out, o.y + rise * t - droop * t * t, o.z + dz * out)
-      const w = wide * Math.pow(Math.sin(Math.PI * Math.min(1, 0.04 + t * 0.96)), 0.7)
-      const l = V(m.x - dz * w, m.y + w * 0.3, m.z + dx * w)
-      const r = V(m.x + dz * w, m.y + w * 0.3, m.z - dx * w)
-      return { m, l, r, t }
+      return V(o.x + Math.cos(yaw) * out, o.y + rise * t - droop * t * t, o.z + Math.sin(yaw) * out)
     }
-    for (let k = 0; k < N; k++) {
-      const a = row(k),
-        b = row(k + 1)
-      const s = mix(0.7, 1.12, a.t),
-        rib = s * 1.35
-      this.tri([a.l, b.l, a.m], colour, [s, s, rib], [a.t, b.t, a.t], 0.55)
-      this.tri([a.m, b.l, b.m], colour, [rib, s, rib], [a.t, b.t, b.t], 0.55)
-      this.tri([a.m, b.m, a.r], colour, [rib, rib, s * 0.84], [a.t, b.t, a.t], 0.55)
-      this.tri([a.r, b.m, b.r], colour, [s * 0.84, rib, s * 0.84], [a.t, b.t, b.t], 0.55)
-    }
+    this.arch(rib, yaw, wide * 1.15, wide * 0.3, 5, 'blade', colour)
   }
 
-  /* A creeper hanging free, with a leaf every so often. */
+  /* A creeper hanging free, with a spray of leaves every so often. */
   vine(from: Vector3, len: number, seed: number) {
     const N = 6,
-      w = 0.035
+      w = 0.022
     let a = from.clone()
     for (let k = 1; k <= N; k++) {
       const t = k / N
@@ -185,35 +310,32 @@ export class Plant {
         from.y - len * t,
         from.z + Math.cos(t * 2.4 + seed) * 0.16,
       )
-      const s0 = 0.4 + 0.6 * (t - 1 / N),
-        s1 = 0.4 + 0.6 * t
-      this.tri(
-        [V(a.x - w, a.y, a.z), V(b.x - w, b.y, b.z), V(a.x + w, a.y, a.z)],
-        '#4d6630',
-        [1, 1, 1],
-        [s0, s1, s0],
-      )
-      this.tri(
-        [V(a.x + w, a.y, a.z), V(b.x - w, b.y, b.z), V(b.x + w, b.y, b.z)],
-        '#4d6630',
-        [1, 1, 1],
-        [s0, s1, s1],
-      )
+      const s0 = 0.15 + 0.85 * (t - 1 / N),
+        s1 = 0.15 + 0.85 * t
+      for (const [x, z] of [
+        [w, 0],
+        [0, w],
+      ]) {
+        const [p, q, r, s] = [
+          V(a.x - x, a.y, a.z - z),
+          V(b.x - x, b.y, b.z - z),
+          V(a.x + x, a.y, a.z + z),
+          V(b.x + x, b.y, b.z + z),
+        ]
+        this.tri([p, q, r], '#55602f', [1, 1, 1], [s0, s1, s0])
+        this.tri([r, q, s], '#55602f', [1, 1, 1], [s0, s1, s1])
+      }
       const y = rnd(seed + k) * 6.3
-      const l = V(Math.cos(y) * 0.24, -0.2, Math.sin(y) * 0.24)
-      this.tri(
-        [
-          b,
-          b
-            .clone()
-            .add(l)
-            .add(V(-l.z * 0.4, 0.06, l.x * 0.4)),
-          b.clone().addScaledVector(l, 1.5),
-        ],
+      this.spray(
+        a.clone().lerp(b, 0.6),
+        V(Math.cos(y), 0.35, Math.sin(y)).normalize(),
+        mix(0.36, 0.62, rnd(seed * 1.3 + k)),
+        y,
         '#6f963c',
-        [0.8, 1, 1.2],
-        [s1, s1, s1],
-        0.6,
+        mix(0.8, 1.1, rnd(k + seed)),
+        s1,
+        V(Math.cos(y) * 0.5, 0.86, Math.sin(y) * 0.5),
+        'fine',
       )
       a = b
     }
@@ -224,8 +346,10 @@ export class Plant {
     g.setAttribute('position', new Float32BufferAttribute(this.pos, 3))
     g.setAttribute('normal', new Float32BufferAttribute(this.nor, 3))
     g.setAttribute('color', new Float32BufferAttribute(this.col, 3))
-    g.setAttribute('sway', new Float32BufferAttribute(this.sway, 1))
-    return g
+    g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2))
+    g.setAttribute('flex', new Float32BufferAttribute(this.flex, 3))
+    // corners that neighbours share need moving only once
+    return mergeVertices(g, 1e-3)
   }
 }
 
@@ -280,7 +404,7 @@ export function palm(seed: number, height: number) {
     '#8a7654',
     0.12,
   )
-  const n = 12
+  const n = 15
   for (let i = 0; i < n; i++) {
     const young = i % 3 === 0
     p.frond(
@@ -289,8 +413,8 @@ export function palm(seed: number, height: number) {
       mix(2.3, 3.1, rnd(seed + i)),
       young ? 2.1 : mix(0.7, 1.4, rnd(i + seed * 2)),
       young ? 2 : mix(2.4, 3.4, rnd(i * 3 + seed)),
-      0.62,
-      9,
+      0.66,
+      5,
       GREENS[(i + seed) % 3 ? 2 : 4],
     )
   }
@@ -349,68 +473,201 @@ export function fern(seed: number) {
     p.frond(
       V(0, -0.03, 0),
       around(i, n, seed),
-      mix(0.55, 0.85, rnd(seed + i)),
+      mix(0.62, 0.98, rnd(seed + i)),
       mix(0.6, 0.95, rnd(seed + i * 3)),
       mix(0.55, 0.95, rnd(seed + i * 5)),
-      0.19,
-      6,
+      0.25,
+      4,
       GREENS[(i + seed) % GREENS.length],
+      'fern',
     )
   return p.build()
 }
 
 export function grass(seed: number) {
   const p = new Plant()
-  for (let i = 0; i < 13; i++) {
-    const a = rnd(seed + i * 1.3) * 6.3,
-      r = rnd(seed + i * 2.9) * 0.24,
-      h = mix(0.35, 0.95, rnd(seed + i * 4.1))
-    const o = V(Math.cos(a) * r, -0.05, Math.sin(a) * r)
-    const s = V(-Math.sin(a) * 0.028, 0, Math.cos(a) * 0.028)
-    const m = o.clone().add(V(Math.cos(a) * h * 0.16, h * 0.62, Math.sin(a) * h * 0.16))
-    const t = o.clone().add(V(Math.cos(a) * h * 0.5, h, Math.sin(a) * h * 0.5))
-    const g = i % 3 ? '#7f9a3c' : '#a5a94c'
-    p.tri([o.clone().sub(s), m, o.clone().add(s)], g, [0.55, 1, 0.55], [0, 0.5, 0], 0.8)
-    p.tri([m.clone().sub(s), t, m.clone().add(s)], g, [0.95, 1.25, 0.95], [0.5, 1, 0.5], 0.8)
+  const colour = seed % 2 ? '#839a44' : '#729040'
+  // three tufts crossed, each leaning out a little
+  for (let i = 0; i < 3; i++) {
+    const a = around(i, 6, seed),
+      c = Math.cos(a),
+      s = Math.sin(a)
+    const h = mix(0.46, 0.72, rnd(seed + i * 3)),
+      w = mix(0.42, 0.6, rnd(seed + i * 5)),
+      lean = (rnd(seed + i * 7) - 0.5) * 0.3
+    const at = (u: number, t: number) =>
+      V(c * w * u - s * lean * t * t, h * t - 0.04, s * w * u + c * lean * t * t)
+    p.beat = rnd(seed + i)
+    for (const [t0, t1] of [
+      [0, 0.5],
+      [0.5, 1],
+    ]) {
+      const quad = [at(-1, t0), at(1, t0), at(1, t1), at(-1, t1)]
+      const uv = [on('grass', 0, t0), on('grass', 1, t0), on('grass', 1, t1), on('grass', 0, t1)]
+      const lit = [t0, t0, t1, t1].map((t) => mix(0.92, 1.16, t))
+      const sway = [t0, t0, t1, t1].map((t) => t * t)
+      for (const k of [
+        [0, 1, 2],
+        [0, 2, 3],
+      ])
+        p.tri(
+          k.map((n) => quad[n]),
+          colour,
+          k.map((n) => lit[n]),
+          k.map((n) => sway[n]),
+          0,
+          k.map((n) => uv[n]),
+          k.map(() => V(0, 1, 0)),
+        )
+    }
   }
   return p.build()
 }
 
-/* Wind, and leaves that take the light the same from either side. Plants also grow up out of the
-   mist as it thins around them: the castle's mountain stands beyond the fog in a haze of its own,
-   and fully fogged trees would show against it as pale cut-outs. */
-export const wind = { value: 1 } // 1 is a breeze; shared by everything that grows
+/* Low bush, all leaf to the ground. */
+export function shrub(seed: number) {
+  const p = new Plant()
+  const n = 3
+  for (let i = 0; i < n; i++) {
+    const a = around(i, n, seed),
+      r = mix(0.42, 0.72, rnd(seed + i * 3))
+    p.clump(
+      V(Math.cos(a) * 0.42, r * 0.62, Math.sin(a) * 0.42),
+      r,
+      0.86,
+      GREENS[(i + seed) % GREENS.length],
+      seed * 13 + i * 7,
+      0.4,
+      13,
+    )
+  }
+  return p.build()
+}
 
-export function asFoliage(material: MeshLambertMaterial, time: { value: number }) {
+/* ---------- how they are drawn ---------- */
+
+/* Moves a vertex with the wind. The land's gust reaches each leaf where it stands, bends the plant
+   from its root, swings what hangs loose and sets the tips fluttering. Worked out in the world's
+   own directions, so that however a plant was turned when planted, it leans the way the rest do. */
+const FLUTTER = `
+  float flutter = sin(uTime * 6.1 + flex.y * 40.0 + position.x * 2.0)
+    + 0.6 * sin(uTime * 9.7 + flex.y * 23.0 + position.z * 3.0);
+  blow += vec3(0.4, 1.0, 0.6) * flutter * flex.x * push * 0.035;`
+const blow = (fine: boolean) => `
+  mat3 turned = mat3(instanceMatrix);
+  vec3 spot = instanceMatrix[3].xyz + turned * position;
+  float gust = gustAt(spot.xz);
+  // it takes ever more wind to bend a thing further
+  float push = 1.6 * (1.0 - exp(-uWind * (0.22 + 0.85 * gust) / 1.6));
+  float high = max(spot.y - instanceMatrix[3].y, 0.0);
+  // bent, a stem springs back at its own pace, and each leaf on it at another
+  vec2 root = instanceMatrix[3].xz;
+  float spring = 1.0 + 0.34 * sin(uTime * 2.3 + root.x * 1.7 + root.y * 2.9);
+  float swing = spring + 0.42 * sin(uTime * 3.4 + flex.y * 6.28 + root.x);
+  vec3 blow = DOWNWIND * push * (0.002 * high * high * spring + 0.36 * flex.x * swing);
+  blow.y -= push * push * 0.13 * flex.x * swing;
+  ${fine ? FLUTTER : ''}
+  transformed += (blow * turned) / dot(turned[0], turned[0]);`
+
+const blown = (shader: WebGLProgramParametersWithUniforms, time: { value: number }) => {
+  shader.uniforms.uTime = time
+  shader.uniforms.uWind = wind
+  shader.vertexShader = shader.vertexShader.replace(
+    '#include <common>',
+    `#include <common>\nattribute vec3 flex;\n${WIND_GLSL}`,
+  )
+}
+
+/* The material everything green shares, and the one that casts its shadow. */
+export function foliage(time: { value: number }, map: DataTexture) {
+  const material = new MeshLambertMaterial({
+    vertexColors: true,
+    side: DoubleSide,
+    map,
+    alphaTest: 0.36,
+    alphaToCoverage: true,
+    // coverage is read from the alpha that is written, but the page must not show through it
+    blending: CustomBlending,
+    blendSrc: OneFactor,
+    blendDst: ZeroFactor,
+    blendSrcAlpha: OneFactor,
+    blendDstAlpha: OneFactor,
+  })
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = time
-    shader.uniforms.uWind = wind
+    blown(shader, time)
+    /* Plants come up out of the mist as it thins around them: the castle's mountain stands beyond
+       the fog in a haze of its own, and fully fogged trees would show against it as pale cut-outs.
+       They fade, and never change size; and fade again just before they would touch the lens. */
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-        attribute float sway;
-        uniform float uTime;
-        uniform float uWind;
         uniform float fogNear;
-        uniform float fogFar;`,
+        uniform float fogFar;
+        varying float vShown;
+        varying float vGust;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vec2 root = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
-        float gust = sin(uTime * 0.8 - root.x * 0.15 + root.y * 0.1)
-          + 0.45 * sin(uTime * 2.1 + root.x * 0.8 + root.y);
-        float leaf = sin(uTime * 2.9 + position.x * 3.0 + position.z * 4.0 + root.x);
-        transformed += vec3(gust * 0.09, leaf * 0.035, gust * 0.05 + leaf * 0.03) * sway * uWind;
-        // past a breeze, everything leans before it
-        transformed.xy -= vec2(0.16, 0.05) * max(uWind - 1.0, 0.0) * sway;
-        float away = -(modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0)).z;
-        transformed *= 1.0 - smoothstep(0.66, 0.86, smoothstep(fogNear, fogFar, away));`,
+        { ${blow(true)}
+          vGust = (gust - 0.4) * flex.x * min(uWind, 1.6);
+          float mist = smoothstep(fogNear, fogFar, distance(cameraPosition, spot));
+          vShown = 1.0 - smoothstep(0.72, 0.995, mist); }`,
       )
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
+    const [barkLeft, barkTop] = CELLS.bark
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vShown;\nvarying float vGust;',
+      )
+      .replace(
+        '#include <map_fragment>',
+        `vec4 leaf = texture2D(map, vMapUv);
+        // small and far away, a drawing averages out to nothing: give it back its coverage
+        vec2 texel = vMapUv * vec2(textureSize(map, 0));
+        vec2 across = dFdx(texel), down = dFdy(texel);
+        float shrunk = max(0.0, 0.5 * log2(max(dot(across, across), dot(down, down))));
+        // leaves show their paler side as a gust goes through
+        diffuseColor.rgb *= leaf.rgb * ${BRIGHT.toFixed(2)} * (1.0 + 0.3 * vGust);
+        diffuseColor.a = leaf.a * (1.0 + shrunk * 0.28);`,
+      )
+      .replace(
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+        float shown = vShown * smoothstep(0.35, 1.5, vFogDepth);
+        if (shown < 0.999) {
+          float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          diffuseColor.a = clamp(diffuseColor.a * shown + (speck - 0.5) * 0.24, 0.0, 1.0);
+          if (shown < 0.02 || diffuseColor.a < 0.1) discard;
+        }`,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal = normalize(vNormal);',
+      )
+      // light wraps round a mass of leaves, and comes through the ones between here and the sun
+      .replace(
+        '#include <lights_lambert_pars_fragment>',
+        ShaderChunk.lights_lambert_pars_fragment.replace(
+          'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );\n\tvec3 irradiance = dotNL * directLight.color;',
+          `float leafy = 1.0 - step(${barkTop.toFixed(3)}, vMapUv.y) * step(${barkLeft.toFixed(3)}, vMapUv.x);
+          float wrapped = dot(geometryNormal, directLight.direction);
+          float dotNL = saturate(mix(wrapped, wrapped * 0.72 + 0.28, leafy));
+          float through = leafy * pow(saturate(dot(-geometryViewDir, directLight.direction)), 2.5);
+          vec3 irradiance = (dotNL + through * vec3(0.52, 0.56, 0.2)) * directLight.color;`,
+        ),
+      )
+  }
+  const shadow = new MeshDepthMaterial({ map, alphaTest: 0.4, side: DoubleSide })
+  shadow.onBeforeCompile = (shader) => {
+    blown(shader, time)
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\n{ ${blow(false)}
+        // cast by the body of a plant and a share of its leaves: no one counts them in a shadow
+        transformed *= 1.0 - flex.z; }`,
     )
   }
+  return { material, shadow }
 }

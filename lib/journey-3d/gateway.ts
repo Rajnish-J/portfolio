@@ -4,7 +4,6 @@
 import {
   BufferGeometry,
   Color,
-  DoubleSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -15,7 +14,7 @@ import {
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { Plant, asFoliage } from './foliage'
+import { Plant, type foliage } from './foliage'
 import type { Palette } from './palette'
 import { LANDMARKS, groundY, headingAt, mix, paced, rnd, roadPoint, smooth } from './path'
 import { mossy } from './shader'
@@ -58,7 +57,7 @@ function mask(stone: Masonry, eyes: BufferGeometry[], frame: Matrix4) {
     front(0.34, 0.74 - Math.abs(i) * 0.1, 1.2 - Math.abs(i) * 0.13, i * 0.37, 0.06, 0.95, i * 0.2)
 }
 
-export function createGateway() {
+export function createGateway(green: ReturnType<typeof foliage>) {
   const group = new Group()
   roadPoint(LANDMARKS.gateway, 0, group.position)
   group.rotation.y = headingAt(LANDMARKS.gateway)
@@ -170,9 +169,6 @@ export function createGateway() {
   group.add(walls, new Mesh(mergeGeometries(eyes), lamp))
 
   /* ---------- what has grown over it ---------- */
-  const time = { value: 0 }
-  const leaf = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
-  asFoliage(leaf, time)
   const growth = new Plant()
   // curtains of creeper, kept short in the middle where the castle first shows
   for (let i = 0; i < 30; i++) {
@@ -186,10 +182,20 @@ export function createGateway() {
     const z = mix(-5.6, 5.6, rnd(i * 5.3 + 1))
     const top = new Vector3(slack(i, 0.9), SPRING + (Math.abs(z) > 5 ? 1.2 : 1.75), z)
     if (Math.abs(z) < 1.2) continue
-    if (i % 3 === 0) growth.clump(top, mix(0.4, 0.75, rnd(i)), 0.6, '#4a7a2f', i * 7)
+    if (i % 3 === 0) growth.clump(top, mix(0.4, 0.75, rnd(i)), 0.6, '#4a7a2f', i * 7, 0.4, 16)
     else
       for (let k = 0; k < 7; k++)
-        growth.frond(top, k * 0.9 + i, mix(0.7, 1.1, rnd(k + i)), 0.6, 0.9, 0.2, 6, '#55893a')
+        growth.frond(
+          top,
+          k * 0.9 + i,
+          mix(0.7, 1.1, rnd(k + i)),
+          0.6,
+          0.9,
+          0.24,
+          4,
+          '#55893a',
+          'fern',
+        )
   }
   // strangler roots, down the pillars from a seed that landed on top
   for (const side of [-1, 1])
@@ -211,7 +217,8 @@ export function createGateway() {
         '#75664a',
       )
     }
-  const cover = new InstancedMesh(growth.build(), leaf, 1)
+  const cover = new InstancedMesh(growth.build(), green.material, 1)
+  cover.customDepthMaterial = green.shadow
   cover.setMatrixAt(0, group.matrixWorld)
   cover.castShadow = cover.receiveShadow = true
   cover.frustumCulled = false
@@ -223,7 +230,6 @@ export function createGateway() {
   return {
     group: outer,
     update(now: number, s: number) {
-      time.value = now
       outer.visible = s < LANDMARKS.gateway + 60
       const near = smooth(paced(13), paced(27), s)
       lamp.color.lerpColors(asleep, awake, near * (0.9 + 0.1 * Math.sin(now * 3.1)))
@@ -231,7 +237,6 @@ export function createGateway() {
     paint(p: Palette) {
       rock.color.set(p.stone)
       moss.value.set(p.moss)
-      leaf.color.set(p.leaf)
       asleep.set(p.boots)
       awake.set(p.glow)
     },
