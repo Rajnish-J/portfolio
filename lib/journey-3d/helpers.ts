@@ -1,7 +1,9 @@
 /* Relatives of the cleaning robot, met at the job he has now. They stand in a ring and hand a
    light round it, each doing its part and passing it on: a workflow of agents, in short.
 
-   They sleep until he is near. The light goes round on the scene's own clock. */
+   They sleep until he is near. The light goes round on the scene's own clock. Asleep, nothing in
+   them moves, so the crew is drawn as one still model: they are on show from far down the road,
+   and in fifty pieces they would cost as much there as they do close to. */
 
 import {
   AdditiveBlending,
@@ -18,6 +20,7 @@ import {
 import { inView, setDown } from './keepsakes'
 import type { Palette } from './palette'
 import { groundY, smooth } from './path'
+import { frozen } from './assembly'
 import { robotBody, robotMaterials } from './robot'
 import { STOPS } from './stops'
 import { softDisc } from './water'
@@ -51,6 +54,20 @@ export function createHelpers() {
     root.position.y = groundY(world.x, world.z) - group.position.y
   })
 
+  const pose = (one: (typeof crew)[number], awake: number, nod = 0, turn = 0) => {
+    one.head.rotation.set(0, turn * awake, -0.5 * (1 - awake) + nod * awake, 'YXZ')
+    one.head.position.y = 0.262 + 0.038 * awake
+  }
+  crew.forEach((one) => {
+    one.root.rotation.set(0, one.face, 0)
+    pose(one, 0)
+  })
+  const still = frozen(
+    crew.map(({ root }) => root),
+    spot,
+  )
+  spot.add(still)
+
   const orb = new Mesh(new SphereGeometry(0.085, 16, 12), new MeshBasicMaterial())
   const halo = new Sprite(
     new SpriteMaterial({ map: softDisc(), transparent: true, depthWrite: false }),
@@ -75,6 +92,9 @@ export function createHelpers() {
       group.visible = inView(STOPS.helpers, s, far)
       if (!group.visible) return
       const awake = smooth(14, 9, STOPS.helpers.s - s)
+      still.visible = !awake
+      orb.visible = awake > 0
+      crew.forEach(({ root }) => (root.visible = awake > 0))
       const turn = time / TURN,
         holder = Math.floor(turn) % crew.length,
         next = (holder + 1) % crew.length
@@ -86,7 +106,7 @@ export function createHelpers() {
       orb.scale.setScalar(Math.max(0.001, awake * (1 + 0.06 * Math.sin(time * 5))))
 
       crew.forEach((one, i) => {
-        const { root, body, head, wheels, brush, antenna, lamp, face } = one
+        const { root, body, wheels, brush, antenna, lamp, face } = one
         const busy = i === holder ? 1 - flight : i === next ? flight : 0
         one.hold += (busy - one.hold) * Math.min(1, dt * 7)
         const { hold } = one
@@ -101,13 +121,7 @@ export function createHelpers() {
           dz = orb.position.z - root.position.z
         const toward = Math.atan2(-dz, dx) - root.rotation.y
         const off = Math.atan2(Math.sin(toward), Math.cos(toward))
-        head.rotation.set(
-          0,
-          Math.max(-0.8, Math.min(0.8, off)) * awake * (1 - hold),
-          -0.5 * (1 - awake) + (0.12 + hold * 0.4) * awake,
-          'YXZ',
-        )
-        head.position.y = 0.262 + 0.038 * awake
+        pose(one, awake, 0.12 + hold * 0.4, Math.max(-0.8, Math.min(0.8, off)) * (1 - hold))
         antenna.rotation.x = Math.sin(time * 9 + i) * 0.3 * hold * awake
         lamp.color.lerpColors(asleep, glow, awake * (0.62 + 0.38 * hold))
       })

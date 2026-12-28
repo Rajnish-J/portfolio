@@ -239,6 +239,7 @@ export function createKeepsakes() {
         const cursor = i === LINES.length
         const much = cursor ? Number(Math.sin(time * 5) > 0) : clamp01(written - i)
         line.scale.x = Math.max(0.001, much)
+        line.visible = much > 0.001 && awake > 0
       })
     },
     paint(p: Palette) {

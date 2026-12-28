@@ -9,6 +9,7 @@ import {
   type Material,
   Matrix4,
   Mesh,
+  type Object3D,
   Quaternion,
   Vector3,
 } from 'three'
@@ -53,4 +54,26 @@ export function assembly() {
     },
   }
   return kit
+}
+
+/* The same models as they stand at this moment, `within` the group they are in: one mesh for each
+   material, for things that are often seen and seldom move. */
+export function frozen(models: Object3D[], within: Object3D) {
+  within.updateWorldMatrix(true, true)
+  const home = within.matrixWorld.clone().invert(),
+    parts = new Map<Material, BufferGeometry[]>()
+  for (const model of models)
+    model.traverse((o) => {
+      if (!(o instanceof Mesh)) return
+      const g = (o.geometry as BufferGeometry).clone()
+      g.applyMatrix4(new Matrix4().multiplyMatrices(home, o.matrixWorld))
+      parts.set(o.material, [...(parts.get(o.material) ?? []), g])
+    })
+  const group = new Group()
+  parts.forEach((list, material) => {
+    const mesh = new Mesh(mergeGeometries(list), material)
+    mesh.castShadow = true
+    group.add(mesh)
+  })
+  return group
 }

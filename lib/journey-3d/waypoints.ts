@@ -308,6 +308,7 @@ export function createWaypoints() {
         text.color.lerpColors(screen.color, ink, awake)
         work.forEach((line, i) => {
           line.scale.x = Math.max(0.001, smooth(7.6 - i * 0.6, 6.7 - i * 0.6, near))
+          line.visible = line.scale.x > 0.001
         })
       }
       if (award.visible) {

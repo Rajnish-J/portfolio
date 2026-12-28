@@ -399,9 +399,7 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
   const rockCount = heavy ? 310 : 140
   const last = xAt(FIRST_END) + 24,
     more = Math.round((rockCount * (xAt(ROAD_END) - xAt(FIRST_END))) / (last + 10))
-  const rocks = new InstancedMesh(boulder(), rockMaterial, rockCount + more)
-  rocks.count = 0
-  rocks.frustumCulled = false
+  const heaps = new Map<number, Matrix4[]>()
   for (let i = 0; i < rockCount + more; i++) {
     const along = rnd(i * 7.7 + 0.3)
     const x = i < rockCount ? mix(-10, last, along) : mix(last, xAt(ROAD_END) + 24, along)
@@ -415,8 +413,10 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
     const z = pathZ(x) + side * (0.85 + r * 2.2 + Math.pow(rnd(i * 2.9 + 8), 2) * 11)
     if (fromRavine(x, z) < 8 || taken(x, z, r + 0.9)) continue
     q.setFromAxisAngle(new Vector3(rnd(i), 1, rnd(i + 3)).normalize(), rnd(i * 3.3) * 6)
-    rocks.setMatrixAt(
-      rocks.count++,
+    const key = Math.floor(x / STRETCH)
+    const heap = heaps.get(key) ?? []
+    heaps.set(key, heap)
+    heap.push(
       new Matrix4().compose(
         new Vector3(x, groundY(x, z) + r * 0.15, z),
         q,
@@ -424,8 +424,15 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       ),
     )
   }
-  rocks.castShadow = rocks.receiveShadow = true
-  group.add(rocks)
+  const rock = boulder()
+  heaps.forEach((list) => {
+    const rocks = new InstancedMesh(rock, rockMaterial, list.length)
+    list.forEach((where, i) => rocks.setMatrixAt(i, where))
+    rocks.computeBoundingSphere()
+    rocks.castShadow = rocks.receiveShadow = true
+    group.add(rocks)
+    stands.push(rocks)
+  })
 
   return {
     group,
