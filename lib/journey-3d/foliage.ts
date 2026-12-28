@@ -643,7 +643,8 @@ export const COVER = `
     a = smoothstep(0.34, 0.34 + max(fwidth(a), 0.02), a);
     if (shown < 0.999) {
       float speck = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-      a = shown < 0.02 ? 0.0 : clamp(a * shown + (speck - 0.5) * 0.24, 0.0, 1.0);
+      a *= shown;
+      a = clamp(a + (speck - 0.5) * min(0.24, a * 2.0), 0.0, 1.0); // nothing stays nothing
     }
     return a;
   }`
