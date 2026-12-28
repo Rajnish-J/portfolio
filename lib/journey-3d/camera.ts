@@ -4,7 +4,7 @@
 
 import { type PerspectiveCamera, Vector3 } from 'three'
 import { TOTAL } from '@/lib/journey-motion'
-import { CASTLE, groundY, headingAt, mix, roadAt, roadPoint, smooth } from './path'
+import { CASTLE, GATE, groundY, headingAt, mix, roadAt, roadPoint, smooth } from './path'
 import { STOPS } from './stops'
 
 const FIELDS = ['back', 'side', 'up', 'pan', 'tilt', 'fov', 'seek', 'near', 'far'] as const
@@ -39,30 +39,31 @@ const ROUTE = [
   // the path did not end — down off the summit
   [38.6, 8.4, 6, 3, -14, -1, 44, 1, 19.5, 140],
   [39.9, 6, 10, 5.4, -33, -8, 43, 1, 19.5, 140],
-  // higher ground — out over the falling side, looking up
-  [41.7, 6, 10, 3.6, -37, -2, 42, 0.8, 19.5, 140],
-  [43.4, 6.4, 9.4, 1.4, -35, 7, 41, 0.8, 19.5, 140],
-  [45, 7, 9, 0.7, -32, 8.5, 41, 0.8, 19.5, 140],
+  // higher ground — out over the falling side, looking up. From here to the end every shot holds
+  // the traveller at one side of the palace, and its gate is larger in each than in the one before
+  [41.7, 6.2, 9.7, 3.2, -31, 1.6, 52, 1, 19.5, 140],
+  [43.4, 7.9, 8.2, 1.8, -24.4, 6, 46, 1, 19.5, 140],
+  [45, 8.8, 7.2, 1.3, -20.2, 8, 40.6, 1, 19.5, 140],
   // the castle is real now
-  [47.6, 10.5, 5.6, 1.3, -10, 10, 41, 1, 19.5, 140],
-  [51.2, 9.6, 5, 1.3, -9, 10.5, 40, 1, 19.5, 141],
+  [47.6, 10.2, 6.1, 1.3, -14.6, 8.9, 38.4, 1, 19.5, 140],
+  [51.2, 9.6, 5.7, 1.3, -14, 9, 38, 1, 19.5, 141],
   // the star — alongside, with the stone ahead of them
-  [53.6, 6.6, 8.6, 1.5, -36, 5, 41, 0.9, 19.5, 143],
-  [55.4, 7, 8.4, 1.6, -34, 5.5, 41, 0.9, 19.5, 144],
+  [53.6, 8.8, 6.5, 1.4, -17.9, 8.2, 41, 1, 19.5, 143],
+  [55.4, 8.7, 6.7, 1.5, -19.2, 8.3, 42, 1, 19.5, 144],
   // current quest — the helpers at work beside the road
-  [58.2, 6, 8.6, 1.4, -39, 8.5, 41, 0.8, 20, 146],
-  [61.4, 6.6, 8.4, 1.6, -36, 9, 41, 0.85, 20, 148],
-  // new skills — behind again, and the castle standing over the board's shoulder
-  [64, 10.4, 5.6, 1.4, -11, 11, 42, 1, 20, 150],
-  [66.2, 10, 5.4, 1.5, -11, 11, 42, 1, 20, 151],
+  [58.2, 8.4, 6.8, 1.4, -20.2, 9.2, 42, 1, 20, 146],
+  [61.4, 8.2, 7.1, 1.5, -21.4, 10.1, 43.5, 1, 20, 148],
+  // new skills — behind again, and the towers standing over the board's shoulder
+  [64, 9.2, 7.1, 1.4, -18.4, 11, 43.2, 1, 20, 150],
+  [66.2, 8.7, 7.4, 1.5, -20, 11.2, 45, 1, 20, 151],
   // the summit gathering — wide enough for the tent
-  [68.8, 5.6, 10.8, 2, -42, 4, 42, 0.8, 20, 153],
-  [70.8, 6, 10.4, 2, -40, 4.5, 42, 0.8, 20, 154],
+  [68.8, 6.4, 10.4, 1.8, -34, 11.5, 52.6, 1, 20, 153],
+  [70.8, 5.7, 10.8, 1.9, -36.4, 12.2, 55, 1, 20, 154],
   // the badge
-  [73.2, 9.6, 7.4, 1.5, -17, 11, 43, 1, 21, 158],
-  [75.2, 10, 7.8, 1.9, -17, 11, 43, 1, 22, 162],
-  // so he keeps climbing — rise and let the ridges show
-  [78, 17, 9.5, 5, -13, 8, 47, 1, 24, 175],
+  [73.2, 7.6, 9.3, 1.5, -28.1, 13.7, 51.4, 1, 21, 158],
+  [75.2, 8, 9.2, 1.7, -27, 14, 52.4, 1, 22, 162],
+  // so he keeps climbing — round behind them, before the gate
+  [78, 10.3, 3.9, 1.7, -12.4, 14.1, 52.6, 1, 24, 175],
 ]
 
 /* Monotone cubic through the keys: no stop at every key, and no overshoot between them. */
@@ -153,8 +154,11 @@ export function sightLines(narrow: number) {
     lines.push({ from, to: walker, thin: 1 })
     if (T % 0.5 || T < 4.5 || shot.seek < 0.95) continue
     const keep = CASTLE.clone()
-    keep.y += 72
+    keep.y += 32
     lines.push({ from, to: from.clone().lerp(keep, 0.4), thin: 3 })
+    if (T < 60) continue
+    const gate = new Vector3(CASTLE.x - GATE, CASTLE.y + 5, CASTLE.z)
+    lines.push({ from, to: from.clone().lerp(gate, 0.92), thin: 4 })
   }
   // and to whatever stands beside the road, for as long as it is what there is to see
   for (const { focus, seen } of Object.values(STOPS))
