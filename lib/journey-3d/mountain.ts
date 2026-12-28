@@ -20,6 +20,10 @@ import { mix, rnd, smooth } from './path'
 import { ribbon } from './water'
 
 export const PEAK = 62
+/* How far out it can be made out at all (castle.ts). What lies beyond is the colour of the mist,
+   and yet solid, so there it drops like a curtain: spread out, it would hide the end of the road;
+   cut off, it would let the trees on it be seen from underneath. */
+const FOOT = 88
 
 function ridgeNoise(x: number, z: number) {
   let sum = 0,
@@ -117,7 +121,7 @@ export function mountainGeometry() {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + (rnd(i) - 0.5) * 1.2,
       z = p.getZ(i) + (rnd(i + 0.4) - 0.5) * 1.2
-    p.setXYZ(i, x, surface(x, z), z)
+    p.setXYZ(i, x, mix(surface(x, z), -60, smooth(FOOT, FOOT + 4, Math.hypot(x, z))), z)
   }
   const g = plane.toNonIndexed()
   g.computeVertexNormals()
@@ -197,7 +201,8 @@ export function canopy(material: Material, count: number) {
     const y = surface(x, z)
     const steep = Math.hypot(surface(x + 1.5, z) - y, surface(x, z + 1.5) - y) / 1.5
     if (steep > mix(0.75, 1.35, rnd(i * 5.7))) continue // bare rock stays bare
-    const s = mix(1.3, 3, rnd(i * 4.1)) * mix(0.72, 1.15, smooth(12, 60, r))
+    // those past the foot of it have nothing to stand on
+    const s = r > FOOT ? 0 : mix(1.3, 3, rnd(i * 4.1)) * mix(0.72, 1.15, smooth(12, 60, r))
     q.setFromAxisAngle(up, rnd(i) * 6)
     tops.setMatrixAt(tops.count, m.compose(new Vector3(x, y + s * 0.3, z), q, new Vector3(s, s, s)))
     const b = mix(0.72, 1.2, rnd(i * 7.3))

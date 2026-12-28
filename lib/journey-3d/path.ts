@@ -123,8 +123,10 @@ const PROFILE = [
   [247, 32.6],
   [256, 33.2],
   [268, 35.4],
-  [284, 36],
-  [330, 34],
+  [298, 36.6],
+  // over the brow, where the last shot cannot follow
+  [330, 20],
+  [390, 0],
 ].map(([s, y]) => [paced(s), paced(y)])
 const profileAt = (s: number) => {
   let i = 1
