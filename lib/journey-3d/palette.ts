@@ -21,6 +21,7 @@ export const palettes = {
     gold: '#d9a441',
     timber: '#7b5a3a',
     rope: '#a58a5c',
+    cane: '#b7a061', // bamboo, cut and dried
     water: '#fbfff6',
     uniform: '#efeadb',
     student: '#7f9b8f',
@@ -64,6 +65,7 @@ export const palettes = {
     gold: '#8d7c4a',
     timber: '#5a4c3c',
     rope: '#766a50',
+    cane: '#83795a',
     water: '#a9c9c8',
     uniform: '#c9cbbd',
     student: '#7c958f',

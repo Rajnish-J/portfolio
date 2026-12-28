@@ -13,8 +13,6 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
   InstancedMesh,
   LessEqualCompare,
   LinearFilter,
@@ -22,14 +20,10 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
-  NormalBlending,
   OrthographicCamera,
   PlaneGeometry,
-  Points,
-  PointsMaterial,
   Quaternion,
   Scene,
-  ShaderMaterial,
   Sprite,
   SpriteMaterial,
   UnsignedIntType,
@@ -42,13 +36,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FIRE_GLSL, air } from './air'
 import { track } from './camera'
 import { Carving } from './carving'
+import { LIT, createFlames } from './fire'
 import { Plant, broadleaf, fern, palm, shrub, type Green } from './foliage'
 import type { Palette } from './palette'
 import { palaceGate } from './palace-gate'
 import { TOP, palaceStone, type Wing } from './palace-stone'
 import { CASTLE, GATE, groundY, mix, rnd, smooth } from './path'
 import { flowing, gilded, grained, mossy, patch } from './shader'
-import { surfaces } from './surfaces'
 import { ribbon, softDisc } from './water'
 
 /* How it comes and goes. A rumour through the trees, lost in the storm, plain from the summit, and
@@ -84,18 +78,10 @@ const WINGS: Record<Wing | 'torches' | 'road', [number, number]> = {
   future: [76.5, 77.6], // and the room under its last roof
 }
 
-const LIT = `
-  float on = smoothstep(vLit, vLit + 0.3, uNow);
-  float flare = on * (1.0 - smoothstep(vLit + 0.3, vLit + 1.1, uNow));`
-
 /* Lamps carry the moment they are lit, and flare for an instant when it comes. They are seen
    through the mist before the stone round them is. */
-function lit(
-  material: Material,
-  uniforms: { uNow: object; uDark: object; uThin: object },
-  points = false,
-) {
-  patch(material, points ? 'litpoints' : 'lit', (shader) => {
+function lit(material: Material, uniforms: { uNow: object; uDark: object; uThin: object }) {
+  patch(material, 'lit', (shader) => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -112,19 +98,13 @@ function lit(
         '#include <color_fragment>',
         `#include <color_fragment>
         ${LIT}
-        ${
-          points
-            ? 'diffuseColor.a *= on * (1.0 + 0.8 * flare);'
-            : `diffuseColor.rgb = mix(uDark, diffuseColor.rgb * (1.0 + 0.5 * flare), on);`
-        }`,
+        diffuseColor.rgb = mix(uDark, diffuseColor.rgb * (1.0 + 0.5 * flare), on);`,
       )
       .replace(
         '#include <fog_fragment>',
-        points
-          ? 'gl_FragColor.a *= 1.0 - uThin;'
-          : `vec3 lampAt = cameraPosition + vAirWay;
-             float veil = mix(palaceMist(lampAt), uThin, on);
-             gl_FragColor.rgb = mix(gl_FragColor.rgb, airAt(fogColor, normalize(vAirWay)), veil);`,
+        `vec3 lampAt = cameraPosition + vAirWay;
+         float veil = mix(palaceMist(lampAt), uThin, on);
+         gl_FragColor.rgb = mix(gl_FragColor.rgb, airAt(fogColor, normalize(vAirWay)), veil);`,
       )
   })
 }
@@ -511,90 +491,18 @@ export function createPalace(time: { value: number }, green: Green, heavy: boole
   group.add(overgrowth(green, heavy), fig(green))
 
   /* ---------- fire ---------- */
-  const { fires } = gate
-  const litAt = new Float32Array(fires.map(({ wing, turn }) => mix(...WINGS[wing], turn)))
-  const card = new PlaneGeometry(1, 1).translate(0, 0.5, 0)
-  const tongues = new InstancedBufferGeometry()
-  tongues.index = card.index
-  tongues.setAttribute('position', card.attributes.position)
-  tongues.setAttribute(
-    'stand',
-    new InstancedBufferAttribute(
-      new Float32Array(
-        fires.flatMap(({ at, size }) => [CASTLE.x + at.x, CASTLE.y + at.y, CASTLE.z + at.z, size]),
-      ),
-      4,
-    ),
+  const fire = createFlames(
+    gate.fires.map(({ at, size, wing, turn }) => ({
+      at: at.clone().add(CASTLE),
+      size,
+      litAt: mix(...WINGS[wing], turn),
+    })),
+    { time, now, thin },
   )
-  tongues.setAttribute('litAt', new InstancedBufferAttribute(litAt, 1))
-  tongues.instanceCount = fires.length
-  const flame = new ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    uniforms: {
-      uTime: time,
-      uNow: now,
-      uThin: thin,
-      uHot: { value: new Color() },
-      uGrain: surfaces.grain,
-    },
-    vertexShader: `
-      attribute vec4 stand;
-      attribute float litAt;
-      uniform float uNow;
-      varying vec2 vAt;
-      varying float vSeed, vOn;
-      void main() {
-        vAt = position.xy;
-        vSeed = fract(stand.z * 0.37 + stand.x * 0.11);
-        vOn = smoothstep(litAt, litAt + 0.4, uNow);
-        vec3 toward = normalize(vec3(cameraPosition.x - stand.x, 0.0, cameraPosition.z - stand.z));
-        vec3 side = vec3(toward.z, 0.0, -toward.x);
-        vec3 p = stand.xyz + side * position.x * stand.w * 0.8 * vOn
-          + vec3(0.0, position.y * stand.w * 1.5 * vOn, 0.0) + toward * 0.2;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: `
-      uniform float uTime, uThin;
-      uniform vec3 uHot;
-      uniform sampler2D uGrain;
-      varying vec2 vAt;
-      varying float vSeed, vOn;
-      void main() {
-        float lick = texture2D(uGrain, vec2(vAt.x * 0.05 + vSeed, vAt.y * 0.07 - uTime * 0.12)).a
-          + 0.5 * texture2D(uGrain, vec2(vAt.x * 0.11 + vSeed * 3.0, vAt.y * 0.12 - uTime * 0.21)).b;
-        float x = vAt.x + (lick - 0.75) * 0.34 * vAt.y;
-        float body = 1.0 - abs(x) / (0.36 * sqrt(max(1.0 - vAt.y, 0.0)) * (0.4 + 1.6 * min(vAt.y * 3.0, 0.42)) + 0.001);
-        float heat = clamp(body, 0.0, 1.0) * smoothstep(1.0, 0.35, vAt.y + (lick - 0.75) * 0.5);
-        vec3 colour = mix(uHot, vec3(1.0, 0.93, 0.7), smoothstep(0.45, 1.0, heat));
-        gl_FragColor = vec4(colour, smoothstep(0.05, 0.5, heat) * vOn * (1.0 - uThin));
-      }`,
-  })
-  const burning = new Mesh(tongues, flame)
-  burning.frustumCulled = false
-  burning.renderOrder = 4
-  group.add(burning)
-
-  // a soft bloom round every flame
-  const glowMap = softDisc()
-  const bloom = new BufferGeometry().setFromPoints(
-    fires.map(({ at, size }) => at.clone().setY(at.y + size * 0.5)),
-  )
-  bloom.setAttribute('litAt', new BufferAttribute(litAt, 1))
-  const bloomMaterial = new PointsMaterial({
-    size: 5,
-    map: glowMap,
-    transparent: true,
-    depthWrite: false,
-    opacity: 0.5,
-  })
-  lit(bloomMaterial, { uNow: now, uDark: unlit, uThin: thin }, true)
-  const blooms = new Points(bloom, bloomMaterial)
-  blooms.renderOrder = 3
-  built.add(blooms)
+  group.add(...fire.parts)
 
   /* ---------- what gets out between the doors ---------- */
+  const glowMap = softDisc()
   const spill = new BufferGeometry()
   {
     // down the steps, wider and fainter as it goes
@@ -683,10 +591,7 @@ export function createPalace(time: { value: number }, green: Green, heavy: boole
       water.color.set(p.water)
       lamp.color.set(p.glow).multiplyScalar(dark ? 1.25 : 1.3)
       unlit.value.set(p.boots).multiplyScalar(0.3)
-      bloomMaterial.color.set(p.glow)
-      bloomMaterial.blending = dark ? AdditiveBlending : NormalBlending
-      bloomMaterial.opacity = dark ? 0.6 : 0.4
-      flame.uniforms.uHot.value.set('#ff8a2b')
+      fire.paint(p, dark)
       spillMaterial.color.set(p.glow)
       hearthMaterial.color.set(p.glow)
       haloMaterial.color.set(p.glow)

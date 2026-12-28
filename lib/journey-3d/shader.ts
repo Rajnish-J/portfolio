@@ -166,19 +166,20 @@ export function grained(
 }
 
 /* Old gold: what sky and land it still reflects, a spark of the sun, and tarnish over the rest. `sun` is the shader's
-   word for how much of the sun reaches it. */
+   word for how much of the sun reaches it; `goes` is for what moves about, and takes its tarnish
+   along with it. */
 export function gilded(
   material: Material,
-  { size = 7, sun = '1.0' }: { size?: number; sun?: string } = {},
+  { size = 7, sun = '1.0', goes = false }: { size?: number; sun?: string; goes?: boolean } = {},
 ) {
-  patch(material, `gilded${size}${sun}`, (shader) => {
+  patch(material, `gilded${size}${sun}${goes}`, (shader) => {
     shader.uniforms.uGrain = surfaces.grain
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vAt = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vAt = ${goes ? 'position' : '(modelMatrix * vec4(transformed, 1.0)).xyz'};
         vFace = mat3(modelMatrix) * normal;`,
       )
     shader.fragmentShader = shader.fragmentShader
@@ -212,10 +213,10 @@ export function gilded(
   })
 }
 
-/* Cloth and leather that have been out in all weathers: faded where they stand proud, and never
-   one colour all over. Laid on as `grained` is, by where on the thing each point of it lies. */
-export function worn(material: Material, amount = 0.3) {
-  patch(material, `worn${amount}`, (shader) => {
+/* A change of colour, laid on as `grained` is, by where on the thing each point of it lies: `paint`
+   is given `on`, that place in metres, and `diffuseColor` to change. */
+function painted(material: Material, name: string, paint: string) {
+  patch(material, name, (shader) => {
     shader.uniforms.uGrain = surfaces.grain
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt;\nvarying vec3 vFace;')
@@ -233,11 +234,49 @@ export function worn(material: Material, amount = 0.3) {
         `#include <color_fragment>
         { vec3 sides = abs(normalize(vFace));
           vec2 on = sides.y > max(sides.x, sides.z) ? vAt.zx : sides.x > sides.z ? vAt.zy : vAt.xy;
-          vec4 old = texture2D(uGrain, on * 1.7);
-          diffuseColor.rgb *= 1.0 + ${amount.toFixed(2)} * (old.a * 1.2 + old.g * 0.8 - 1.0); }`,
+          ${paint} }`,
       )
   })
 }
+
+/* Cloth and leather that have been out in all weathers: faded where they stand proud, and never
+   one colour all over. */
+export const worn = (material: Material, amount = 0.3) =>
+  painted(
+    material,
+    `worn${amount}`,
+    `vec4 old = texture2D(uGrain, on * 1.7);
+     diffuseColor.rgb *= 1.0 + ${amount.toFixed(2)} * (old.a * 1.2 + old.g * 0.8 - 1.0);`,
+  )
+
+/* Iron and paint left out in the rain for years: `amount` of it gone to rust. */
+export const rusted = (material: Material, amount = 0.5) =>
+  painted(
+    material,
+    `rusted${amount}`,
+    `vec4 old = texture2D(uGrain, on * 1.3), fine = texture2D(uGrain, on * 6.1);
+     float gone = smoothstep(${(0.72 - amount * 0.5).toFixed(2)}, ${(0.86 - amount * 0.5).toFixed(2)},
+       old.r * 0.5 + old.a * 0.3 + fine.g * 0.2);
+     vec3 rust = mix(vec3(0.13, 0.036, 0.014), vec3(0.36, 0.12, 0.035), fine.a);
+     diffuseColor.rgb = mix(diffuseColor.rgb * (0.75 + 0.4 * old.b), rust, gone);`,
+  )
+
+/* Strips of palm leaf, `strip` metres wide, over one and under the next. */
+export const woven = (material: Material, strip = 0.06) =>
+  painted(
+    material,
+    `woven${strip}`,
+    `vec2 cell = on / ${strip.toFixed(3)};
+     vec2 id = floor(cell), f = fract(cell);
+     bool across = mod(id.x + id.y, 2.0) > 0.5;
+     float bow = sin(3.1416 * (across ? f.x : f.y)), edge = across ? f.y : f.x;
+     float tone = mix(0.3, 1.0, smoothstep(0.0, 0.14, edge) * smoothstep(0.0, 0.14, 1.0 - edge))
+       * mix(0.66, 1.14, bow) * (across ? 1.0 : 0.84);
+     // each strip keeps its own colour the whole way along
+     tone *= 0.82 + 0.36 * fract(sin((across ? id.y : id.x + 57.0) * 41.3) * 437.5);
+     // too far off to make out one from the next, it is their average
+     diffuseColor.rgb *= mix(tone, 0.72, smoothstep(0.35, 1.0, fwidth(cell.x) + fwidth(cell.y)));`,
+  )
 
 /* The bridge gives under whoever is on it; walkY() in path.ts bends the footing to match. */
 const load = { value: sag }
