@@ -78,11 +78,11 @@ export const CUES = {
   ChapterTwo: 36,
   Climb: 40,
   Gate: 46,
-  Beyond: 52,
+  Beyond: 72,
 }
 export type Cues = typeof CUES
 
-export const TOTAL = 58
+export const TOTAL = 78
 
 /* Shorthand builders used all over the composition. */
 export const MOTION = {

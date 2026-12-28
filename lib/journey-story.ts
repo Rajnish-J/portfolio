@@ -1,4 +1,16 @@
-import { Bot, BrainCircuit, Castle, Code2, GraduationCap, MapPin, Sparkles } from 'lucide-react'
+import {
+  Award,
+  BadgeCheck,
+  BookOpen,
+  Bot,
+  BrainCircuit,
+  Castle,
+  Code2,
+  GraduationCap,
+  MapPin,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { journey } from '@/lib/portfolio-data'
 
@@ -14,6 +26,7 @@ export type JourneyStep = {
   icon: LucideIcon
   details?: string[]
   results?: Result[]
+  ai?: string[] // the AI concepts and tools of a job, and nothing else it used
 }
 
 const earlyJourney: JourneyStep[] = [
@@ -76,18 +89,69 @@ const earlyJourney: JourneyStep[] = [
   },
 ]
 
+/* What happened between and during the jobs, each filed after the job it came in. */
+const milestones: Record<string, JourneyStep[]> = {
+  trainee: [
+    {
+      id: 'award',
+      date: '2025',
+      role: 'Emerging Star Award',
+      company: 'Synergech Technologies',
+      summary: 'Recognised in my first year as a full-time engineer.',
+      icon: Award,
+    },
+  ],
+  associate: [
+    {
+      id: 'courses',
+      date: 'Mid 2026',
+      role: 'Five Anthropic Courses',
+      company: 'Anthropic',
+      summary:
+        'Claude Code in Action, Building with the Claude API, Introduction to Agent Skills, and two courses on the Model Context Protocol.',
+      results: [
+        { value: 'Code', label: 'Claude Code in Action' },
+        { value: 'API', label: 'Building with the Claude API' },
+        { value: 'MCP', label: 'Introduction, then Advanced Topics' },
+        { value: 'Skills', label: 'Introduction to Agent Skills' },
+      ],
+      icon: BookOpen,
+    },
+    {
+      id: 'summit',
+      date: 'August 2026',
+      role: 'Cloud Native Summit Kerala',
+      company: 'Kochi',
+      summary: 'Represented Synergech, a Silver Sponsor, at a summit of around 800 attendees.',
+      icon: Users,
+    },
+    {
+      id: 'azure',
+      date: 'November 2026',
+      role: 'Azure AI Apps and Agents Developer Associate',
+      company: 'Microsoft Certified · AI-103',
+      summary: 'Agents, RAG and multi-agent workflows on Azure AI Foundry.',
+      icon: BadgeCheck,
+    },
+  ],
+}
+
 export const journeyStory: JourneyStep[] = [
   ...earlyJourney,
-  ...[...journey].reverse().map((item) => ({
-    id: item.id,
-    date: item.date,
-    role: item.role,
-    company: item.company,
-    summary: item.summary,
-    details: item.details,
-    results: item.results,
-    icon: BrainCircuit,
-  })),
+  ...[...journey].reverse().flatMap((item) => [
+    {
+      id: item.id,
+      date: item.date,
+      role: item.role,
+      company: item.company,
+      summary: item.summary,
+      details: item.details,
+      results: item.results,
+      ai: item.ai,
+      icon: BrainCircuit,
+    },
+    ...(milestones[item.id] ?? []),
+  ]),
   {
     id: 'future',
     date: 'Future',
