@@ -21,9 +21,9 @@ import {
   SphereGeometry,
   Vector3,
   type Material,
-  type Object3D,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { assembly } from './assembly'
 import type { Palette } from './palette'
 import { gustAt, wind } from './wind'
 import {
@@ -44,85 +44,109 @@ const STOP = LANDMARKS.bridge - BRIDGE_HALF - 1.7, // where the ravine ends its 
   WHEEL = 0.115
 const FALLEN = ['#a8813a', '#8f5f2c', '#b7993f', '#7d6a2e']
 
-export function createRobot(heavy: boolean) {
-  const root = new Group(),
-    body = new Group(),
-    head = new Group()
+/* What the robot is made of. Its relatives further up the road (helpers.ts) are made of the same. */
+export function robotMaterials() {
   const shell = new MeshLambertMaterial(),
     metal = new MeshLambertMaterial(),
     dark = new MeshLambertMaterial(),
     warm = new MeshLambertMaterial({ side: DoubleSide }),
-    bristle = new MeshLambertMaterial({ flatShading: true }),
-    lamp = new MeshBasicMaterial()
-  const add = (
-    parent: Object3D,
-    geometry: BufferGeometry,
-    material: Material,
-    x = 0,
-    y = 0,
-    z = 0,
-  ) => {
-    const m = new Mesh(geometry, material)
-    m.position.set(x, y, z)
-    m.castShadow = true
-    parent.add(m)
-    return m
+    bristle = new MeshLambertMaterial({ flatShading: true })
+  return {
+    shell,
+    metal,
+    dark,
+    warm,
+    bristle,
+    paint(p: Palette) {
+      shell.color.set(p.shell)
+      metal.color.set(p.rock)
+      dark.color.set(p.boots)
+      warm.color.set(p.warm)
+      bristle.color.set(p.hat)
+    },
   }
+}
+
+/* The robot itself, standing at the origin. The parts that move are handed back to be moved. */
+export function robotBody(
+  { shell, metal, dark, warm, bristle }: ReturnType<typeof robotMaterials>,
+  lamp: Material,
+) {
+  const root = new Group(),
+    body = new Group(),
+    head = new Group()
   root.add(body)
 
   /* a biscuit-tin of a body: +x forward */
-  add(body, new RoundedBoxGeometry(0.4, 0.19, 0.34, 4, 0.06), shell, 0, 0.2, 0)
-  add(body, new BoxGeometry(0.405, 0.022, 0.345), warm, 0, 0.185, 0)
-  // the circuit board nobody got round to covering, with its three wires
-  add(body, new BoxGeometry(0.15, 0.03, 0.17), metal, -0.09, 0.305, 0)
+  const tin = assembly()
+    .add(shell, new RoundedBoxGeometry(0.4, 0.19, 0.34, 4, 0.06), [0, 0.2, 0])
+    .add(warm, new BoxGeometry(0.405, 0.022, 0.345), [0, 0.185, 0])
+    // the circuit board nobody got round to covering, with its three wires
+    .add(metal, new BoxGeometry(0.15, 0.03, 0.17), [-0.09, 0.305, 0])
   for (const z of [-0.05, 0, 0.05])
-    add(body, new BoxGeometry(0.03, 0.03, 0.025), dark, -0.09, 0.33, z)
+    tin.add(dark, new BoxGeometry(0.03, 0.03, 0.025), [-0.09, 0.33, z])
+  for (const z of [-0.205, 0.205]) tin.add(metal, new BoxGeometry(0.2, 0.03, 0.02), [0.15, 0.11, z])
+  tin.build(body, false)
   const wheels = [-1, 1].map((side) => {
     const w = new Group()
     w.position.set(-0.07, WHEEL, side * 0.195)
     body.add(w)
-    add(w, new CylinderGeometry(WHEEL, WHEEL, 0.05, 18).rotateX(Math.PI / 2), dark)
-    add(w, new CylinderGeometry(0.05, 0.05, 0.062, 6).rotateX(Math.PI / 2), shell)
+    const parts = assembly()
+      .add(dark, new CylinderGeometry(WHEEL, WHEEL, 0.05, 18).rotateX(Math.PI / 2))
+      .add(shell, new CylinderGeometry(0.05, 0.05, 0.062, 6).rotateX(Math.PI / 2))
     for (let i = 0; i < 3; i++)
-      add(w, new BoxGeometry(0.17, 0.02, 0.058), metal).rotation.z = (i * Math.PI) / 3
+      parts.add(metal, new BoxGeometry(0.17, 0.02, 0.058), [0, 0, 0], [0, 0, (i * Math.PI) / 3])
+    parts.build(w, false)
     return w
   })
   // the brush: a roller of stubby bristles across the front
   const brush = new Group()
   brush.position.set(0.23, 0.085, 0)
   body.add(brush)
-  add(brush, new CylinderGeometry(0.05, 0.05, 0.4, 10).rotateX(Math.PI / 2), bristle)
+  const roller = assembly().add(
+    bristle,
+    new CylinderGeometry(0.05, 0.05, 0.4, 10).rotateX(Math.PI / 2),
+  )
   for (let i = 0; i < 7; i++)
-    add(brush, new BoxGeometry(0.165, 0.014, 0.38), bristle).rotation.z = (i * Math.PI) / 7
-  for (const z of [-0.205, 0.205]) add(body, new BoxGeometry(0.2, 0.03, 0.02), metal, 0.15, 0.11, z)
+    roller.add(bristle, new BoxGeometry(0.165, 0.014, 0.38), [0, 0, 0], [0, 0, (i * Math.PI) / 7])
+  roller.build(brush, false)
 
   /* the head: two round eyes on a short neck, and an antenna flying a scrap of the scarf */
   head.position.set(0.09, 0.3, 0)
   body.add(head)
-  add(head, new CylinderGeometry(0.022, 0.028, 0.1, 8), metal, 0, 0.03, 0)
-  add(head, new RoundedBoxGeometry(0.13, 0.12, 0.23, 3, 0.04), shell, 0, 0.12, 0)
-  for (const z of [-0.055, 0.055]) {
-    add(
-      head,
-      new CylinderGeometry(0.043, 0.043, 0.03, 16).rotateZ(Math.PI / 2),
-      dark,
-      0.066,
-      0.125,
-      z,
-    )
-    add(head, new SphereGeometry(0.029, 12, 8).scale(0.5, 1, 1), lamp, 0.08, 0.125, z)
-  }
+  const face = assembly()
+    .add(metal, new CylinderGeometry(0.022, 0.028, 0.1, 8), [0, 0.03, 0])
+    .add(shell, new RoundedBoxGeometry(0.13, 0.12, 0.23, 3, 0.04), [0, 0.12, 0])
+  for (const z of [-0.055, 0.055])
+    face
+      .add(dark, new CylinderGeometry(0.043, 0.043, 0.03, 16).rotateZ(Math.PI / 2), [
+        0.066,
+        0.125,
+        z,
+      ])
+      .add(lamp, new SphereGeometry(0.029, 12, 8).scale(0.5, 1, 1), [0.08, 0.125, z])
+  face.build(head, false)
   const antenna = new Group()
   antenna.position.set(-0.03, 0.17, 0.07)
   head.add(antenna)
-  add(antenna, new CylinderGeometry(0.005, 0.007, 0.24, 5), metal, 0, 0.12, 0)
   const flag = new BufferGeometry()
   flag.setAttribute(
     'position',
     new Float32BufferAttribute([0, 0.24, 0, 0, 0.15, 0, -0.13, 0.19, 0.02], 3),
   )
   flag.computeVertexNormals()
-  add(antenna, flag, warm)
+  assembly()
+    .add(metal, new CylinderGeometry(0.005, 0.007, 0.24, 5), [0, 0.12, 0])
+    .add(warm, flag)
+    .build(antenna, false)
+
+  return { root, body, head, wheels, brush, antenna }
+}
+
+export function createRobot(heavy: boolean) {
+  const materials = robotMaterials(),
+    lamp = new MeshBasicMaterial()
+  const { root, body, head, wheels, brush, antenna } = robotBody(materials, lamp)
 
   /* ---------- fallen leaves ---------- */
   const LEAVES = heavy ? 170 : 90
@@ -247,11 +271,7 @@ export function createRobot(heavy: boolean) {
       if (s !== swept) sweep((swept = s))
     },
     paint(p: Palette) {
-      shell.color.set(p.shell)
-      metal.color.set(p.rock)
-      dark.color.set(p.boots)
-      warm.color.set(p.warm)
-      bristle.color.set(p.hat)
+      materials.paint(p)
       glow.set(p.glow)
       asleep.set(p.boots)
       leafMaterial.color.set(p.leaf)

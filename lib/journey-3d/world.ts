@@ -34,6 +34,7 @@ import { createDebris } from './debris'
 import { foliage } from './foliage'
 import { createGovernor } from './governor'
 import { createGateway } from './gateway'
+import { createKeepsakes } from './keepsakes'
 import { createLandscape } from './landscape'
 import { leafTexture } from './leaves'
 import { moodAt } from './moods'
@@ -41,6 +42,7 @@ import { palettes, type Palette } from './palette'
 import { LANDMARKS, clamp01, damp, headingAt, rnd, roadAt, roadPoint, smooth } from './path'
 import { createRidges } from './ridges'
 import { createRobot } from './robot'
+import { sightAt } from './stops'
 import { createTraveller } from './traveller'
 import { softDisc } from './water'
 import { createWeather } from './weather'
@@ -102,6 +104,7 @@ export function createJourneyWorld(
   const bridge = createBridge(shared.time, leaves)
   const traveller = createTraveller()
   const robot = createRobot(heavy)
+  const keepsakes = createKeepsakes()
   const weather = createWeather(heavy, SUN_FROM)
   const creatures = createCreatures()
   const debris = createDebris(heavy)
@@ -113,6 +116,7 @@ export function createJourneyWorld(
     bridge.group,
     traveller.root,
     robot.group,
+    keepsakes.group,
     weather.group,
     creatures.group,
     debris.group,
@@ -210,7 +214,14 @@ export function createJourneyWorld(
     const mood = moodAt(moment, dark)
     wind.value = traveller.wind = mood.wind
     const beside = robot.group.visible && robot.top.distanceTo(at) < 1.9 && robot.awake
-    traveller.step(roadAt(moment), time, dt, moment, beside ? robot.top : null)
+    traveller.step(
+      roadAt(moment),
+      time,
+      dt,
+      moment,
+      beside ? robot.top : null,
+      sightAt(traveller.s),
+    )
     const s = traveller.s
     robot.step(s, traveller.resting, time, dt)
     bridge.bear(s, traveller.moving, dt)
@@ -223,6 +234,7 @@ export function createJourneyWorld(
     drift.y = damp(drift.y, pointer.y, 2.5, dt)
     camera.translateX(drift.x * 0.3 + Math.sin(time * 0.37) * 0.025)
     camera.translateY(Math.sin(time * 0.5) * 0.02 - drift.y * 0.16)
+    keepsakes.update(s, frame.far, time)
     fog.near = frame.near
     fog.far = frame.far
 
@@ -341,6 +353,7 @@ export function createJourneyWorld(
       castle.paint(p, dark)
       traveller.paint(p)
       robot.paint(p)
+      keepsakes.paint(p)
       debris.paint(p)
       weather.paint(dark)
       creatures.paint(dark)

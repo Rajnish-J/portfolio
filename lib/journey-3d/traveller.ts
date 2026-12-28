@@ -362,6 +362,7 @@ export function createTraveller() {
     size = stage.size,
     leg = LEG,
     crouch = 0,
+    glance = 0, // how far the head is turned to something beside the road
     grade = 0 // how steeply the road rises ahead of them
   const hands = arms.map(() => ({ hold: 0, at: new Vector3() }))
   const tip = { s: 0, from: 0, air: -1 } // the stick's foot, planted with the opposite boot
@@ -450,8 +451,15 @@ export function createTraveller() {
 
   const reached = new Vector3()
   /* `T` is the moment in the story, which decides who they are; `pet` is something within reach
-     to crouch down to, if there is one. */
-  function step(targetS: number, time: number, dt: number, T: number, pet: Vector3 | null = null) {
+     to crouch down to, if there is one, and `sight` something beside the road worth a look. */
+  function step(
+    targetS: number,
+    time: number,
+    dt: number,
+    T: number,
+    pet: Vector3 | null = null,
+    sight: { focus: Vector3; pull: number } | null = null,
+  ) {
     dress(T)
     const thighLength = (THIGH * leg) / LEG,
       shinLength = (SHIN * leg) / LEG,
@@ -612,9 +620,19 @@ export function createTraveller() {
     // eyes stay on the road; standing still, they lift to the castle
     const gaze = (1 - moving) * (1 - crouch)
     const wonder = 0.34 * Math.sin(time * 0.43) * Math.sin(time * 0.19 + 1) // looking about
+    let toward = 0
+    if (sight) {
+      const { x, z } = sight.focus
+      const off = Math.atan2(-(z - ground.z), x - ground.x) - yaw
+      toward = Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(off), Math.cos(off))))
+      toward *= sight.pull * (1 - crouch)
+    }
+    glance = damp(glance, toward, 3.5, dt)
     neck.rotation.set(
       0,
-      twist * 0.12 + gaze * wonder * (1 - hands[0].hold),
+      twist * 0.12 +
+        glance +
+        gaze * wonder * (1 - hands[0].hold) * (1 - Math.min(1, Math.abs(glance) * 3)),
       lean * mix(0.75, 0.3, crouch) + gaze * 0.16 + 0.015 * breath,
     )
     lantern.rotation.set(

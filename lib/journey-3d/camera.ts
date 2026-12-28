@@ -5,6 +5,7 @@
 import { type PerspectiveCamera, Vector3 } from 'three'
 import { TOTAL } from '@/lib/journey-motion'
 import { CASTLE, groundY, headingAt, mix, roadAt, roadPoint, smooth } from './path'
+import { STOPS } from './stops'
 
 const FIELDS = ['back', 'side', 'up', 'pan', 'tilt', 'fov', 'seek', 'near', 'far'] as const
 type Shot = Record<(typeof FIELDS)[number], number>
@@ -155,5 +156,12 @@ export function sightLines(narrow: number) {
     keep.y += 72
     lines.push({ from, to: from.clone().lerp(keep, 0.4), thin: 3 })
   }
+  // and to whatever stands beside the road, for as long as it is what there is to see
+  for (const { focus, seen } of Object.values(STOPS))
+    for (let T = seen[0]; T <= seen[1]; T += 0.25) {
+      const from = new Vector3()
+      frameAt(T, roadAt(T), narrow, from)
+      lines.push({ from, to: focus, thin: 0.8 })
+    }
   return lines
 }

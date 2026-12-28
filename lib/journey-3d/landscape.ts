@@ -18,6 +18,7 @@ import type { Palette } from './palette'
 import { sightLines } from './camera'
 import { broadleaf, canopyTree, fern, type foliage, grass, palm, shrub } from './foliage'
 import { mossy } from './shader'
+import { taken } from './stops'
 import {
   FIRST_END,
   PATH_GLSL,
@@ -357,6 +358,7 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       const thin = canopy ? mix(1, 0.62, smooth(paced(95), paced(185), x)) : 1
       const size = mix(...kind.size, rnd(i * 5.3 + 1)) * thin * mix(0.6, 1, lush)
       at.set(x, groundY(x, z), z)
+      if (taken(x, z, Math.min(1.6, kind.crown[1] * size * 0.6))) return
       if (blocked(at, kind.crown[0] * size, kind.crown[1] * size)) return
       q.setFromAxisAngle(up, rnd(i * 4.4) * Math.PI * 2)
       const variant = n % geometries.length
@@ -411,7 +413,7 @@ export function createLandscape(green: ReturnType<typeof foliage>, heavy: boolea
       Math.pow(rnd(i * 8.3), 3),
     )
     const z = pathZ(x) + side * (0.85 + r * 2.2 + Math.pow(rnd(i * 2.9 + 8), 2) * 11)
-    if (fromRavine(x, z) < 8) continue
+    if (fromRavine(x, z) < 8 || taken(x, z, r + 0.9)) continue
     q.setFromAxisAngle(new Vector3(rnd(i), 1, rnd(i + 3)).normalize(), rnd(i * 3.3) * 6)
     rocks.setMatrixAt(
       rocks.count++,
