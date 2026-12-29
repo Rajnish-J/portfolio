@@ -1606,8 +1606,8 @@ export function JourneyScene() {
     const el = rootRef.current
     if (!el) return
     const fit = () => {
-      const w = window.innerWidth,
-        h = window.innerHeight
+      const { clientWidth: w = innerWidth, clientHeight: h = innerHeight } =
+        el.querySelector('.journey-stage') ?? {}
       el.style.setProperty('--j-scale', String(Math.max(w / W, h / H)))
     }
     fit()

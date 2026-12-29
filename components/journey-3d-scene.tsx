@@ -154,6 +154,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const worldRef = useRef<JourneyWorld | null>(null)
   const triggerRef = useRef<ScrollTrigger | null>(null)
   const veilRef = useRef<HTMLDivElement>(null)
+  const typeRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLSpanElement>(null)
   const todayRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
   const campRefs = useRef<Partial<Record<CampName, HTMLButtonElement | null>>>({})
@@ -204,7 +206,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
       const themeWatch = new MutationObserver(theme)
       themeWatch.observe(html, { attributes: true, attributeFilter: ['class'] })
 
-      const fit = () => w.resize(canvas.clientWidth, canvas.clientHeight)
+      const fit = () =>
+        w.resize(canvas.clientWidth, canvas.clientHeight, typeRef.current?.clientHeight)
       fit()
       const sizeWatch = new ResizeObserver(fit)
       sizeWatch.observe(canvas)
@@ -386,7 +389,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
             </span>
           </button>
         ))}
-        <div className="j3d-type">
+        <div ref={typeRef} className="j3d-type">
           <div className="j3d-sill" data-at={-9} data-out={1.6} />
           {beats.map((b) => (
             <Board
