@@ -26,6 +26,7 @@ import {
   type Emblem,
 } from '@/lib/journey-beats'
 import { JourneyPaper } from '@/components/journey-paper'
+import { JourneyScale, type ScaleHandle } from '@/components/journey-scale'
 import { holdScroll, jumpTo } from '@/components/journey-smooth-scroll'
 import { checkpoints, type CampName } from '@/lib/journey-checkpoints'
 import { CUES, TOTAL } from '@/lib/journey-motion'
@@ -155,6 +156,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const triggerRef = useRef<ScrollTrigger | null>(null)
   const veilRef = useRef<HTMLDivElement>(null)
   const typeRef = useRef<HTMLDivElement>(null)
+  const scaleRef = useRef<ScaleHandle>(null)
   const railRef = useRef<HTMLSpanElement>(null)
   const todayRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
@@ -283,6 +285,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
       })
       /* Never display or visibility, for the boards or the rest: screen readers get it all. */
       const show = (T: number) => {
+        scaleRef.current?.move(T)
         if (skipRef.current) skipRef.current.dataset.gone = String(T > today.at - 1)
         for (const c of cues) {
           const board = 'board' in c.el.dataset
@@ -387,6 +390,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
             }}
             type="button"
             className="j3d-camp"
+            data-camp={name}
             aria-haspopup="dialog"
             onClick={() => openPaper(name)}
           >
@@ -422,6 +426,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
           ))}
         </div>
         <div ref={veilRef} className="j3d-veil" aria-hidden="true" />
+        <JourneyScale ref={scaleRef} />
         <div className="j3d-rail" aria-hidden="true">
           <span ref={railRef} />
         </div>
