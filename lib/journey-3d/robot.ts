@@ -49,9 +49,8 @@ const STOP = LANDMARKS.bridge - BRIDGE_HALF - 1.7, // where the ravine ends its 
   WHEEL = 0.115
 const FALLEN = ['#a8813a', '#8f5f2c', '#b7993f', '#7d6a2e']
 
-/* What the robot is made of: a small cask, hooped in brass, with moss on its back. Its relatives
-   further up the road (helpers.ts) are made of the same. */
-export function robotMaterials() {
+/* What the robot is made of: a small cask, hooped in brass, with moss on its back. */
+function robotMaterials() {
   const shell = new MeshLambertMaterial(),
     metal = new MeshLambertMaterial(),
     dark = new MeshLambertMaterial(),
@@ -104,7 +103,7 @@ function cask(long: number, r: number) {
 }
 
 /* The robot itself, standing at the origin. The parts that move are handed back to be moved. */
-export function robotBody(
+function robotBody(
   { shell, metal, dark, warm, bristle, moss }: ReturnType<typeof robotMaterials>,
   lamp: Material,
 ) {
