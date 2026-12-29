@@ -239,7 +239,7 @@ export async function createLandscape(
   renderer: WebGLRenderer,
   green: Green,
   heavy: boolean,
-  breathe: () => Promise<unknown>,
+  breathe: () => Promise<unknown> | void,
 ) {
   const group = new Group()
 
@@ -281,7 +281,11 @@ export async function createLandscape(
   const canopies: Planted[] = [] // whatever is big enough to shade the ground
   const sown: { kind: Kind; grown: BufferGeometry[]; lists: Planted[][] }[] = []
   for (const [k, kind] of KINDS.entries()) {
-    const grown = kind.grow.map((make, v) => make(v * 17 + k * 5 + 3, heavy))
+    const grown: BufferGeometry[] = []
+    for (const [v, make] of kind.grow.entries()) {
+      grown.push(make(v * 17 + k * 5 + 3, heavy))
+      await breathe()
+    }
     const lists: Planted[][] = grown.map(() => [])
     const tree = kind.layer !== 'floor'
     const sow = (n: number, i: number, x: number, set?: number) => {
@@ -327,6 +331,7 @@ export async function createLandscape(
     for (const { from, to, share, seed } of PLOTS) {
       const count = Math.round(kind.count * (heavy ? 1 : 0.36) * share)
       for (let n = 0; n < count; n++) {
+        if (n % 64 === 0) await breathe()
         const i = n + k * 9000 + seed
         sow(n, i, mix(from, to, rnd(i * 1.31 + 5)))
       }
@@ -347,8 +352,10 @@ export async function createLandscape(
   const away = createFaraway(renderer, trees, { green, most: 1400, heavy })
   group.add(away.group)
   await breathe()
-  const stands = sown.flatMap(({ kind, grown, lists }) =>
-    grown.map((plant, v) => {
+  const stands: ReturnType<typeof createStand>[] = []
+  for (const { kind, grown, lists } of sown)
+    for (const [v, plant] of grown.entries()) {
+      await breathe()
       const which = trees.indexOf(plant)
       const stand = createStand({
         plant,
@@ -371,9 +378,8 @@ export async function createLandscape(
               },
       })
       group.add(stand.group)
-      return stand
-    }),
-  )
+      stands.push(stand)
+    }
   await breathe()
 
   const ground = createGround(heavy, canopies)

@@ -26,6 +26,7 @@ import {
   Vector3,
   WebGLRenderer,
   type Material,
+  type Object3D,
 } from 'three'
 import { createBridge } from './bridge'
 import { createCamps } from './camps'
@@ -58,8 +59,21 @@ const PRINTS = 90
 
 export type JourneyWorld = Awaited<ReturnType<typeof createJourneyWorld>>
 
-/* Lets the page draw and answer between one piece of the scene and the next. */
-const pause = () => new Promise((go) => setTimeout(go))
+/* Lets the page draw and answer between one piece of the scene and the next, whenever the making
+   of it has gone on for long enough to be felt. */
+export type Pause = () => Promise<void> | void
+function pacer(): Pause {
+  let since = performance.now()
+  return () => {
+    if (performance.now() - since < 8) return
+    return new Promise((go) =>
+      setTimeout(() => {
+        since = performance.now()
+        go()
+      }),
+    )
+  }
+}
 
 /* Where a campfire is on the screen, in pixels, each time that changes; `shown` once it is lit, and
    for as long as it is in the picture. */
@@ -70,11 +84,14 @@ export async function createJourneyWorld(
   { heavy, onSky, onCamp }: { heavy: boolean; onSky?: (colour: string) => void; onCamp?: OnCamp },
 ) {
   await loadSurfaces(heavy)
+  const pause = pacer()
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
     powerPreference: 'high-performance',
   })
+  // asking after every program makes the page wait for the graphics card, each time a new one is used
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== 'production'
   const sharpest = Math.min(window.devicePixelRatio, heavy ? 1.75 : 1.5)
   renderer.setPixelRatio(sharpest)
   renderer.shadowMap.enabled = true
@@ -113,18 +130,26 @@ export async function createJourneyWorld(
   const shared = { time: { value: 0 } }
   const green = foliage(shared.time)
   const landscape = await createLandscape(renderer, green, heavy, pause)
-  const palace = createPalace(shared.time, green, heavy)
+  const palace = await createPalace(shared.time, green, heavy, pause)
   await pause()
   const ridges = createRidges()
+  await pause()
   const gateway = createGateway(green)
+  await pause()
   const bridge = createBridge(shared.time)
   await pause()
   const traveller = createTraveller()
+  await pause()
   const robot = createRobot(heavy)
-  const keepsakes = createKeepsakes(green),
-    waypoints = createWaypoints(green, shared.time),
-    helpers = createHelpers(),
-    camps = createCamps(shared.time, green, heavy)
+  await pause()
+  const keepsakes = createKeepsakes(green)
+  await pause()
+  const waypoints = createWaypoints(green, shared.time)
+  await pause()
+  const helpers = createHelpers()
+  await pause()
+  const camps = createCamps(shared.time, green, heavy)
+  await pause()
   const weather = createWeather(heavy, sunWay)
   const heavens = createSky()
   const creatures = createCreatures()
@@ -335,6 +360,7 @@ export async function createJourneyWorld(
     p.needsUpdate = tone.needsUpdate = true
     if (draw) {
       palace.shade(renderer)
+      if (cold.length) warm(1)
       renderer.render(scene, camera)
       if (onCamp)
         for (const { name, at: fire, lit } of camps.fires) {
@@ -346,12 +372,37 @@ export async function createJourneyWorld(
     }
   }
 
+  /* A thing is only really handed to the graphics card the first time it is drawn, and the walk would
+     catch on that each time something new came round a bend. So everything is drawn once ahead of
+     time, in view or not, into a corner that the picture proper then covers. */
+  const things: Object3D[] = [],
+    cold: Object3D[] = []
+  function warm(count: number) {
+    const some = new Set<Object3D | null>()
+    for (const one of cold.splice(0, count))
+      for (let o: Object3D | null = one; o; o = o.parent) some.add(o)
+    const before = things.map(({ visible, frustumCulled }) => ({ visible, frustumCulled }))
+    for (const one of things) {
+      one.visible = some.has(one)
+      one.frustumCulled = false
+    }
+    const shadows = renderer.shadowMap.needsUpdate
+    renderer.shadowMap.needsUpdate = false
+    renderer.setScissor(0, 0, 8, 8)
+    renderer.setScissorTest(true)
+    renderer.render(scene, camera)
+    renderer.setScissorTest(false)
+    renderer.shadowMap.needsUpdate = shadows
+    things.forEach((one, i) => Object.assign(one, before[i]))
+  }
+
+  let disposed = false
   let frame = 0,
     last = 0,
     drawn = 0,
     shadows = 1
   renderer.shadowMap.autoUpdate = false
-  const governor = createGovernor((effort) => {
+  const governor = createGovernor(heavy, (effort) => {
     renderer.setPixelRatio(sharpest * effort.sharpness)
     shadows = effort.shadows
     landscape.thin(effort.reach)
@@ -371,10 +422,21 @@ export async function createJourneyWorld(
 
   return {
     advance,
-    /* Everything the walk will need, readied before it starts rather than as it comes in sight. */
-    prepare: () => {
+    /* Everything the walk will need, readied before it starts rather than as it comes in sight.
+       What cannot be got through in the time there is follows a little with every frame. */
+    async prepare() {
+      await renderer.compileAsync(scene, camera)
+      scene.traverse((one) => {
+        if (one === scene || (one as { isLight?: boolean }).isLight) return
+        things.push(one)
+        if ((one as { material?: unknown }).material) cold.push(one)
+      })
+      const until = performance.now() + 900
+      while (cold.length && !disposed && performance.now() < until) {
+        warm(12)
+        await pause()
+      }
       renderer.shadowMap.needsUpdate = true
-      return renderer.compileAsync(scene, camera)
     },
     /* Where the reader is and the traveller should make for, in authored seconds, 0..TOTAL. */
     setGoal(T: number) {
@@ -419,13 +481,17 @@ export async function createJourneyWorld(
       weather.paint(dark)
       creatures.paint(dark)
     },
-    resize(width: number, height: number) {
+    /* `seen` is how much of the height always shows. The picture is composed to that, and carries on
+       below it: more of the ground at his feet, for when a phone's address bar is out of the way. */
+    resize(width: number, height: number, seen = height) {
       renderer.setSize((wide = width), (tall = height), false)
       camera.aspect = width / seen
       camera.setViewOffset(width, seen, 0, 0, width, height)
       narrow = clamp01((1.35 - camera.aspect) / 0.8)
       waypoints.fit(narrow)
       landscape.again()
+      // a new size wipes the canvas, which would show for a moment as a flash
+      if (frame) advance(0.004)
     },
     start() {
       if (frame) return
@@ -437,6 +503,7 @@ export async function createJourneyWorld(
       frame = 0
     },
     dispose() {
+      disposed = true
       cancelAnimationFrame(frame)
       scene.traverse((o) => {
         const m = o as Mesh
@@ -457,5 +524,3 @@ export async function createJourneyWorld(
     },
   }
 }
-      // a new size wipes the canvas, which would show for a moment as a flash
-      if (frame) advance(0.004)

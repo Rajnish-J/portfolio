@@ -181,7 +181,9 @@ function createOwnShadow(casters: BufferGeometry[], size: number) {
                     ? `0.25 * (texture(uOwnShade, vec3(s.xy + vec2(-e, -e * 0.4), d))
                   + texture(uOwnShade, vec3(s.xy + vec2(e * 0.4, -e), d))
                   + texture(uOwnShade, vec3(s.xy + vec2(e, e * 0.4), d))
-                  + texture(uOwnShade, vec3(s.xy + vec2(-e * 0.4, e), d)));
+                  + texture(uOwnShade, vec3(s.xy + vec2(-e * 0.4, e), d)))`
+                    : 'texture(uOwnShade, vec3(s.xy, d))'
+                };
               }
               reflectedLight.directDiffuse *= ownShade; }`,
           )
@@ -432,16 +434,24 @@ function falls() {
   return mergeGeometries([line(27.5, -37.4, -57), line(21.5, -38, -54)])
 }
 
-export function createPalace(time: { value: number }, green: Green, heavy: boolean) {
+export async function createPalace(
+  time: { value: number },
+  green: Green,
+  heavy: boolean,
+  breathe: () => Promise<unknown> | void,
+) {
   const group = new Group(),
     built = new Group()
   built.position.copy(CASTLE)
   group.add(built)
 
-  const carved = palaceStone()
+  const carved = await palaceStone(breathe)
+  await breathe()
   const gate = palaceGate(carved)
-  const walls = Carving.join(carved.stone),
-    crowns = Carving.join(carved.gold),
+  await breathe()
+  const walls = Carving.join(carved.stone)
+  await breathe()
+  const crowns = Carving.join(carved.gold),
     doors = mergeGeometries(gate.wood),
     drapes = mergeGeometries(gate.cloth)
 
@@ -483,6 +493,10 @@ export function createPalace(time: { value: number }, green: Green, heavy: boole
   }
   const lights = mergeGeometries(carved.panes.map(({ g }) => g))
   const fall = new Mesh(falls(), water)
+  // it stands behind everything else that is solid, so whatever is in front of it goes first and
+  // saves working out the stone that would be painted over
+  const masonry = new Mesh(walls, stone)
+  masonry.renderOrder = 40
   built.add(
     masonry,
     new Mesh(crowns, gold),
@@ -491,12 +505,11 @@ export function createPalace(time: { value: number }, green: Green, heavy: boole
     new Mesh(lights, lamp),
     fall,
   )
-  group.add(overgrowth(green, heavy), fig(green))
+  await breathe()
+  group.add(overgrowth(green, heavy))
+  await breathe()
+  group.add(fig(green))
 
-  // it stands behind everything else that is solid, so whatever is in front of it goes first and
-  // saves working out the stone that would be painted over
-  const masonry = new Mesh(walls, stone)
-  masonry.renderOrder = 40
   /* ---------- fire ---------- */
   const fire = createFlames(
     gate.fires.map(({ at, size, wing, turn }) => ({

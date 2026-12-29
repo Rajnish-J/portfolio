@@ -10,7 +10,7 @@ export type Wing =
 export const TOP = 53.5 // of the last finial
 const FRONT = -22
 
-export function palaceStone() {
+export async function palaceStone(breathe: () => Promise<unknown> | void) {
   const c = new Carving()
 
   /* ---------- side courts, a step down on either hand ---------- */
@@ -22,6 +22,7 @@ export function palaceStone() {
   }
 
   /* ---------- the first terrace ---------- */
+  await breathe()
   c.mass([FRONT, 24], 31.5, [-6, 6.4])
   c.relief(24, 4.6, [FRONT, 0.4, -18.6])
   c.relief(24, 4.6, [FRONT, 0.4, 18.6])
@@ -42,6 +43,7 @@ export function palaceStone() {
   }
 
   /* ---------- the second ---------- */
+  await breathe()
   c.mass([-13.5, 20], 21, [6.4, 14.4])
   c.relief(15.5, 5.2, [-13.5, 7.8, -12.9])
   c.relief(15.5, 5.2, [-13.5, 7.8, 12.9])
@@ -56,11 +58,13 @@ export function palaceStone() {
     [14, 17.4, 3.7, 18.5, 'azure'],
   ]
   for (const [x, z, r, h, wing] of towers) {
+    await breathe()
     c.mass([x - r - 0.7, x + r + 0.7], r + 0.7, [6.4, 16], { z })
     c.spire([x, 16, z], r, h, 6, { wing })
   }
 
   /* ---------- the third, and the great tower ---------- */
+  await breathe()
   c.mass([-6.5, 16], 12.4, [14.4, 21.6])
   c.relief(7.6, 4.6, [-6.5, 15.8, -8])
   c.relief(7.6, 4.6, [-6.5, 15.8, 8])
@@ -79,6 +83,7 @@ export function palaceStone() {
   for (const z of [-5.4, 5.4]) c.pane(1.3, 3, [-2.5, 23.2, z], 'associate')
   // the light that was always on
   c.pane(1.5, 2.6, [-1.15, 28.9, 0], 'always')
+  await breathe()
   c.spire([5.5, 27.4, 0], 6.5, 17.4, 8, { wing: 'associate', gold: true })
   // and the lantern room under the last of its roofs
   for (let i = 0; i < 5; i++) {
