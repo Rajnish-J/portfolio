@@ -21,6 +21,7 @@ export type JourneyStep = {
   id: string
   date: string
   role: string
+  short?: string // its name where there is little room, if `role` is too long for that
   company: string
   summary: string
   icon: LucideIcon
@@ -134,6 +135,7 @@ const milestones: Record<string, JourneyStep[]> = {
       id: 'azure',
       date: 'November 2026',
       role: 'Azure AI Apps and Agents Developer Associate',
+      short: 'Azure AI-103 Certified',
       company: 'Microsoft Certified · AI-103',
       summary: 'Agents, RAG and multi-agent workflows on Azure AI Foundry.',
       icon: BadgeCheck,
