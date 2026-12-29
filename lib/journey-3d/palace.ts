@@ -43,6 +43,7 @@ import { palaceGate } from './palace-gate'
 import { TOP, palaceStone, type Wing } from './palace-stone'
 import { CASTLE, GATE, groundY, mix, rnd, smooth } from './path'
 import { flowing, gilded, grained, mossy, patch } from './shader'
+import { detail } from './surfaces'
 import { ribbon, softDisc } from './water'
 
 /* How it comes and goes. A rumour through the trees, lost in the storm, plain from the summit, and
@@ -175,7 +176,9 @@ function createOwnShadow(casters: BufferGeometry[], size: number) {
               vec3 s = (uOwnFrame * vec4(vAt + lift, 1.0)).xyz;
               if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0) {
                 float d = s.z - 0.0012, e = ${(0.8 / size).toFixed(6)};
-                ownShade = 0.25 * (texture(uOwnShade, vec3(s.xy + vec2(-e, -e * 0.4), d))
+                ownShade = ${
+                  detail.full
+                    ? `0.25 * (texture(uOwnShade, vec3(s.xy + vec2(-e, -e * 0.4), d))
                   + texture(uOwnShade, vec3(s.xy + vec2(e * 0.4, -e), d))
                   + texture(uOwnShade, vec3(s.xy + vec2(e, e * 0.4), d))
                   + texture(uOwnShade, vec3(s.xy + vec2(-e * 0.4, e), d)));
@@ -481,7 +484,7 @@ export function createPalace(time: { value: number }, green: Green, heavy: boole
   const lights = mergeGeometries(carved.panes.map(({ g }) => g))
   const fall = new Mesh(falls(), water)
   built.add(
-    new Mesh(walls, stone),
+    masonry,
     new Mesh(crowns, gold),
     new Mesh(doors, wood),
     new Mesh(drapes, cloth),
@@ -490,6 +493,10 @@ export function createPalace(time: { value: number }, green: Green, heavy: boole
   )
   group.add(overgrowth(green, heavy), fig(green))
 
+  // it stands behind everything else that is solid, so whatever is in front of it goes first and
+  // saves working out the stone that would be painted over
+  const masonry = new Mesh(walls, stone)
+  masonry.renderOrder = 40
   /* ---------- fire ---------- */
   const fire = createFlames(
     gate.fires.map(({ at, size, wing, turn }) => ({
