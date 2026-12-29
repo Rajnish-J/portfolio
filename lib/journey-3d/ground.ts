@@ -16,7 +16,7 @@ import {
 import { FIRE_GLSL, air } from './air'
 import type { Palette } from './palette'
 import { CASTLE, PATH_GLSL, X_START, groundY } from './path'
-import { EVEN, surfaces } from './surfaces'
+import { EVEN, detail, surfaces } from './surfaces'
 
 const X0 = X_START,
   X1 = CASTLE.x + 84,
@@ -73,14 +73,8 @@ const PARS = `
   float puddle;
   ${FIRE_GLSL}
   ${PATH_GLSL}`
-const COLOUR = `
-  vec4 wide = texture2D(uGrain, vLand.xz / 41.0);
-  vec4 near = texture2D(uGrain, vLand.xz / 6.7);
-  float rough = near.r * 0.5 + near.a * 0.25;
-  float patches = wide.r * 0.65 + wide.a * 0.35;
-  float off = abs(vLand.z - roadZ(vLand.x)) + (rough - 0.37) * 0.7;
-
-  vec2 at = vLand.xz * vec2(1.0, -1.0);
+/* What lies on the flat of it: gives `cover`, `earth`, `trodden` and `lie`. */
+const LAYERS = `
   vec4 floorN = texture2D(uFloorN, at / 2.7);
   vec4 pathN = texture2D(uPathN, at / 2.3);
   // seen twice at different sizes, it does not show where it repeats
@@ -91,19 +85,51 @@ const COLOUR = `
   // earth gives way to growth first in the hollows, and last on what stands proud
   float trodden = 1.0 - smoothstep(0.5, 1.15, off + (floorN.b - pathN.b) * 0.5);
   vec3 earth = texture2D(uPath, at / 2.3).rgb * uTrail;
-  diffuseColor.rgb = mix(cover, earth, trodden);
-  lie = mix(floorN.xyz, pathN.xyz, trodden) * 2.0 - 1.0;
-  lie = vec3(lie.x, 0.0, -lie.y);
-
-  // steep ground sheds its cover and shows rock, which is pictured from the side
-  float bare = 1.0 - smoothstep(0.66, 0.84, vSlope.y + (wide.b - 0.5) * 0.18);
-  if (bare > 0.0) {
+  lie = mix(floorN.xyz, pathN.xyz, trodden) * 2.0 - 1.0;`
+/* The same from four pictures instead of six: the earth of the road leans as the ground beside it
+   does, and the soil is seen at one size only, with the noise to hide where it repeats. */
+const LAYERS_LIGHT = `
+  vec4 floorN = texture2D(uFloorN, at / 2.7), pathN = floorN;
+  vec3 soil = texture2D(uFloor, at / 2.7).rgb * (0.8 + 0.4 * wide.g);
+  vec3 cover = soil * mix(diffuseColor.rgb, uMoss, smoothstep(0.3, 0.72, patches));
+  float leaves = smoothstep(0.42, 0.62, wide.g * 0.6 + near.g * 0.4 + (floorN.b - 0.5) * 0.3);
+  cover = mix(cover, texture2D(uLitter, at.yx / 2.1).rgb * uFallen, leaves * 0.85);
+  float trodden = 1.0 - smoothstep(0.5, 1.15, off);
+  vec3 earth = texture2D(uPath, at / 2.3).rgb * uTrail;
+  lie = floorN.xyz * 2.0 - 1.0;`
+/* Rock on the steep of it, pictured from the side: gives `rock`, `cut` and `turned`. */
+const ROCK = `
     vec2 across = vec2(vLand.z, vLand.y) / 5.2, along = vec2(vLand.x, vLand.y) / 5.2;
     float turned = smoothstep(0.35, 0.65, abs(vSlope.x) / (abs(vSlope.x) + abs(vSlope.z) + 0.001));
     vec3 rock = mix(textureGrad(uRock, along, dFdx(along), dFdy(along)).rgb,
       textureGrad(uRock, across, dFdx(across), dFdy(across)).rgb, turned);
     vec2 cut = mix(textureGrad(uRockN, along, dFdx(along), dFdy(along)).xy,
-      textureGrad(uRockN, across, dFdx(across), dFdy(across)).xy, turned) * 2.0 - 1.0;
+      textureGrad(uRockN, across, dFdx(across), dFdy(across)).xy, turned) * 2.0 - 1.0;`
+/* and from whichever one side it faces more */
+const ROCK_LIGHT = `
+    float turned = step(0.5, abs(vSlope.x) / (abs(vSlope.x) + abs(vSlope.z) + 0.001));
+    vec2 side = vec2(turned > 0.5 ? vLand.z : vLand.x, vLand.y) / 5.2;
+    vec2 sideX = vec2(turned > 0.5 ? landX.z : landX.x, landX.y) / 5.2,
+      sideY = vec2(turned > 0.5 ? landY.z : landY.x, landY.y) / 5.2;
+    vec3 rock = textureGrad(uRock, side, sideX, sideY).rgb;
+    vec2 cut = textureGrad(uRockN, side, sideX, sideY).xy * 2.0 - 1.0;`
+const colour = () => `
+  vec4 wide = texture2D(uGrain, vLand.xz / 41.0);
+  vec4 near = texture2D(uGrain, vLand.xz / 6.7);
+  float rough = near.r * 0.5 + near.a * 0.25;
+  float patches = wide.r * 0.65 + wide.a * 0.35;
+  float off = abs(vLand.z - roadZ(vLand.x)) + (rough - 0.37) * 0.7;
+
+  vec2 at = vLand.xz * vec2(1.0, -1.0);
+  ${detail.full ? LAYERS : LAYERS_LIGHT}
+  diffuseColor.rgb = mix(cover, earth, trodden);
+  lie = vec3(lie.x, 0.0, -lie.y);
+
+  // steep ground sheds its cover and shows rock, which is pictured from the side
+  float bare = 1.0 - smoothstep(0.66, 0.84, vSlope.y + (wide.b - 0.5) * 0.18);
+  vec3 landX = dFdx(vLand), landY = dFdy(vLand);
+  if (bare > 0.0) {
+    ${detail.full ? ROCK : ROCK_LIGHT}
     float grown = smoothstep(0.4, 0.75, patches * 0.7 + near.b * 0.3 + vSlope.y * 0.25);
     rock *= mix(uCrag, uMoss, grown * 0.7);
     diffuseColor.rgb = mix(diffuseColor.rgb, rock, bare);
@@ -190,7 +216,7 @@ export function createGround(
       )
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${PARS}`)
-      .replace('#include <color_fragment>', COLOUR)
+      .replace('#include <color_fragment>', colour())
       .replace(
         '#include <normal_fragment_maps>',
         `float close = 1.0 - smoothstep(14.0, 46.0, vFogDepth);
@@ -209,6 +235,7 @@ export function createGround(
   const mesh = new Mesh(g, material)
   mesh.receiveShadow = true
   mesh.name = 'ground'
+  mesh.renderOrder = 20 // after what grows and stands on it, which hides a good deal of it
   return {
     mesh,
     moss,

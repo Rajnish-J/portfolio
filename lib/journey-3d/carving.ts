@@ -399,7 +399,14 @@ export class Carving {
   }
 
   /* All of one kind as a single model. */
+  /* One of them all, the nearest to the road first: he only ever comes from there, so what is
+     drawn first hides most of what comes after, and that is then never worked out. */
   static join(list: BufferGeometry[]) {
-    return mergeGeometries(list)
+    const from = (g: BufferGeometry) => {
+      g.computeBoundingBox()
+      return g.boundingBox!.min.x
+    }
+    const order = list.map((g) => ({ g, x: from(g) })).sort((a, b) => a.x - b.x)
+    return mergeGeometries(order.map(({ g }) => g))
   }
 }

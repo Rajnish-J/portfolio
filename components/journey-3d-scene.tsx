@@ -154,6 +154,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const worldRef = useRef<JourneyWorld | null>(null)
   const triggerRef = useRef<ScrollTrigger | null>(null)
   const veilRef = useRef<HTMLDivElement>(null)
+  const typeRef = useRef<HTMLDivElement>(null)
+  const railRef = useRef<HTMLSpanElement>(null)
   const todayRef = useRef<HTMLHeadingElement>(null)
   const skipRef = useRef<HTMLButtonElement>(null)
   const campRefs = useRef<Partial<Record<CampName, HTMLButtonElement | null>>>({})
@@ -204,7 +206,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
       const themeWatch = new MutationObserver(theme)
       themeWatch.observe(html, { attributes: true, attributeFilter: ['class'] })
 
-      const fit = () => w.resize(canvas.clientWidth, canvas.clientHeight)
+      const fit = () =>
+        w.resize(canvas.clientWidth, canvas.clientHeight, typeRef.current?.clientHeight)
       fit()
       const sizeWatch = new ResizeObserver(fit)
       sizeWatch.observe(canvas)
@@ -296,14 +299,20 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         }
       }
 
+      const follow = (progress: number) => {
+        reader.current = warp(progress)
+        // from the top of the rail to the bottom, in parts of the mark's own height: 9% of it
+        if (railRef.current)
+          railRef.current.style.transform = `translateY(${((progress * 91) / 0.09).toFixed(1)}%)`
+      }
       const trigger = ScrollTrigger.create({
         trigger: root,
         start: 'top top',
         end: 'bottom bottom',
-        onUpdate: (self) => (reader.current = warp(self.progress)),
+        onUpdate: ({ progress }) => follow(progress),
       })
       triggerRef.current = trigger
-      reader.current = warp(trigger.progress)
+      follow(trigger.progress)
 
       let before = reader.current,
         pace = 0 // of the reader, evened out over a few ticks
@@ -386,7 +395,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
             </span>
           </button>
         ))}
-        <div className="j3d-type">
+        <div ref={typeRef} className="j3d-type">
           <div className="j3d-sill" data-at={-9} data-out={1.6} />
           {beats.map((b) => (
             <Board
@@ -413,6 +422,9 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
           ))}
         </div>
         <div ref={veilRef} className="j3d-veil" aria-hidden="true" />
+        <div className="j3d-rail" aria-hidden="true">
+          <span ref={railRef} />
+        </div>
       </div>
       {CAMPS.map((name) => (
         <JourneyPaper
