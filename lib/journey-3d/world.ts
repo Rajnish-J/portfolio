@@ -489,6 +489,7 @@ export async function createJourneyWorld(
       camera.setViewOffset(width, seen, 0, 0, width, height)
       narrow = clamp01((1.35 - camera.aspect) / 0.8)
       waypoints.fit(narrow)
+      helpers.fit(narrow)
       landscape.again()
       // a new size wipes the canvas, which would show for a moment as a flash
       if (frame) advance(0.004)
