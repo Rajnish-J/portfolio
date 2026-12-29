@@ -59,7 +59,10 @@ Caveat: the homepage timeline reads `journey` from there, but `/journey` tells t
 - Making the road longer: raise `TOTAL`, then add rows to `ROUTE`, `moods.ts`, and `PROFILE` in `path.ts`, and scale the `.j3d-scene` and `.journey-scene` heights. Leave `FIRST_END` alone: the castle and the first planting are measured from it, so existing views stay put.
 - Plants are never resized or switched on and off in view; they fade in the mist. Keep it that way, or they visibly pop. All of them share the wind in `wind.ts`, which exists in both GLSL and TypeScript and must agree in both.
 - `air.ts` patches three's fog and shadow shader chunks by exact string, and `foliage.ts` replaces others. **Re-check both when upgrading three**: a replacement that no longer matches fails silently.
-- `governor.ts` lowers the canvas resolution on devices that can't keep up.
+- `governor.ts` gives up shadow redraws, far plants and then resolution on devices that can't keep up. Phones start from the middle setting and have one lower step than desktops.
+- Phones (`heavy` false) also get simpler stone and ground shaders: `detail.full` in `surfaces.ts` picks between the two versions in `shader.ts`, `ground.ts` and `palace.ts`. The ground and the palace's stone are drawn last of what is solid (`renderOrder`), and `Carving.join` puts the nearest stone first, so that hidden stone costs little; keep that order.
+- The scene is made in small pieces: long builders take a `breathe`/`pause` and await it between parts. `world.prepare()` then draws everything once in a hidden corner (`warm`), so nothing stutters the first time it comes into view.
+- `.j3d-stage` is `100lvh` tall so a phone's address bar can't uncover the page under it or resize the canvas. `.j3d-type` is `100svh`, and the camera is composed to that height (`world.resize`). Put anything that must always be seen inside it. `.j3d-rail` is the scroll mark on touch screens, where browsers don't let the page style their own bar.
 - With `prefers-reduced-motion`, without WebGL2, or if the scene fails to load, the older 2D [components/journey-scene.tsx](components/journey-scene.tsx) stands in, which itself shows a static timeline for reduced motion.
 
 `next.config.mjs` disables image optimization and the codebase uses plain `<img>`, not `next/image`.

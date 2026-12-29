@@ -19,6 +19,10 @@ import {
 
 export const EVEN = 5 // one over the grey they were evened out to
 
+/* Whether there is power to spare for the finest of the stone and the ground. Set as the scene is
+   made, before any of it is drawn, and read by whatever writes a shader. */
+export const detail = { full: true }
+
 const FROM = '/journey/tex/'
 const REPEATED = ['bark', 'floor', 'litter', 'path', 'rock', 'stone', 'wall'] as const
 const NORMALS = ['floor-n', 'path-n', 'rock-n', 'stone-n', 'wall-n'] as const
@@ -109,6 +113,7 @@ function grain() {
 let loading: Promise<void> | null = null
 /* Fetched once for the page, however often the scene is set up. */
 export function loadSurfaces(heavy: boolean) {
+  detail.full = heavy
   const from = heavy ? FROM : `${FROM}s/`
   loading ??= (async () => {
     surfaces.grain.value = grain()

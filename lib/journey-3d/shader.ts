@@ -3,7 +3,7 @@
 
 import type { Material, WebGLProgramParametersWithUniforms } from 'three'
 import { BRIDGE_HALF, X_BRIDGE, sag } from './path'
-import { EVEN, surfaces } from './surfaces'
+import { EVEN, detail, surfaces } from './surfaces'
 
 export function patch(
   material: Material,
@@ -68,6 +68,22 @@ const LAID = (size: number, lean: number) => `
   }
   bent *= ${(lean * 2).toFixed(2)};`
 
+/* The same from one side only, the one it faces most: a third as much to look up on anything round,
+   and nothing lost on what is square. */
+const LAID_ONCE = (size: number, lean: number) => `
+  vec3 sides = abs(normalize(vFace));
+  bool level = sides.y > max(sides.x, sides.z), along = sides.x > sides.z;
+  vec3 spot = vAt / ${size.toFixed(2)};
+  vec3 dx = dFdx(spot), dy = dFdy(spot);
+  vec2 on = level ? spot.xz : along ? spot.zy : spot.xy;
+  vec2 onX = level ? dx.xz : along ? dx.zy : dx.xy, onY = level ? dy.xz : along ? dy.zy : dy.xy;
+  vec3 skin = textureGrad(uSkin, on, onX, onY).rgb;
+  vec3 leaning = textureGrad(uSkinN, on, onX, onY).xyz;
+  float deep = leaning.z;
+  leaning.xy = (leaning.xy - 0.5) * ${(lean * 2).toFixed(2)};
+  vec3 bent = level ? vec3(leaning.x, 0.0, leaning.y)
+    : along ? vec3(0.0, leaning.y, leaning.x) : vec3(leaning.xy, 0.0);`
+
 /* Old stone: a photograph of it, with moss on whatever faces the sky and creeping down the sides
    in patches, thickest in the hollows. */
 export function mossy(
@@ -108,7 +124,7 @@ export function mossy(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        ${LAID(size, lean)}
+        ${(detail.full ? LAID : LAID_ONCE)(size, lean)}
         vec4 spread = texture2D(uGrain, vec2(vAt.x + vAt.z, vAt.y * 0.62) / 13.0);
         float grown = smoothstep(0.5, 0.74, spread.r * 0.5 + spread.a * 0.3 + (0.5 - deep) * 0.35
           + normalize(vFace).y * 0.42 + 0.06);
