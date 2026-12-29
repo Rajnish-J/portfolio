@@ -1,8 +1,7 @@
-/* The wooden scale at the edge of the 3D journey: which years and milestones are cut in it, which
-   level of the adventure each belongs to, and how far along it a moment of the story is.
+/* The wooden scale over the 3D journey: which milestones are cut in it and their dates, which level of the adventure each belongs to, and how far along it a moment of the story is.
 
    No career facts here: every mark is a beat of lib/journey-beats.ts that speaks for a milestone, and
-   takes its date and name from lib/journey-story.ts. A milestone added there gets a mark by itself. */
+   takes its date and name from lib/journey-story.ts, with the month wherever the date there has one. A milestone added there gets a mark by itself. */
 
 import { beats } from '@/lib/journey-beats'
 import { clamp } from '@/lib/journey-motion'
@@ -25,11 +24,11 @@ export type Mark = {
   opens: boolean // whether it is the first of its level
   when: string
   name: string
-  carved?: string // cut beside it: the year, on the first mark of each
+  month?: string // 'Aug', or 'Mid' where that is all there is to say
+  year: string // or 'Future'
 }
 
-let level = 0,
-  latest = ''
+let level = 0
 export const marks: Mark[] = beats.flatMap(({ at, out, ids }) => {
   const step = journeyStory.find(({ id }) => id === ids?.[0])
   if (!step) return [] // a line of the story, and not a place in it
@@ -37,9 +36,7 @@ export const marks: Mark[] = beats.flatMap(({ at, out, ids }) => {
   if (opens) level++
   // 'August 2024 — January 2025' is when he got there, and only that: Aug 2024
   const when = step.date.split(' — ')[0].replace(/^([A-Z][a-z]{2})[a-z]+ (?=\d)/, '$1 ')
-  const year = when.match(/\d{4}/)?.[0] ?? when
-  const first = year !== latest
-  latest = year
+  const [, month, year] = when.match(/^(?:(\S+) )?(\S+)$/) ?? [, , when]
   return {
     at,
     out,
@@ -48,7 +45,8 @@ export const marks: Mark[] = beats.flatMap(({ at, out, ids }) => {
     opens,
     when,
     name: step.short ?? step.role,
-    carved: first ? year : undefined,
+    month,
+    year,
   }
 })
 

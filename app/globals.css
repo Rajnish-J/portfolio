@@ -3226,66 +3226,79 @@ html:has(.j3d-page) {
     display: block;
   }
 }
-/* The scale: how far along the road he is, in years. A plank hung upright at the right of the screen;
-   on phones it lies along the foot of it. `--along` is where he is and `--mark` where each
-   milestone is, 0..1. What moves is as long as the track, so a share of its own length is a share
-   of the scale. */
+/* The scale: how far along the road he is. A plank let down on two ropes across the top of the
+   screen, over the boards, which hang from behind it. `--along` is where he is and `--mark` where
+   each milestone is, 0..1. */
+.j3d-stage {
+  --scale-gap: 20px; /* of rope to be seen over the plank */
+  --scale-plank: 66px;
+  --scale-foot: calc(var(--scale-gap) + var(--scale-plank));
+}
 .j3d-scale {
   --along: 0;
   position: absolute;
-  top: clamp(112px, 16vh, 132px);
-  right: 22px;
-  bottom: 92px;
+  top: 0;
+  right: clamp(16px, 4.4vw, 88px);
+  left: clamp(16px, 4.4vw, 88px);
   z-index: 3;
-  width: 86px;
-  container-type: size;
+  height: var(--scale-foot);
+  max-width: 1500px;
+  margin-inline: auto;
   pointer-events: none;
   font:
-    800 12px/1 var(--j-carved),
+    800 12.5px/1 var(--j-carved),
     Georgia,
     serif;
   text-shadow: 0 1px 2px rgb(24 10 0 / 90%);
   color: #ffd88f;
+  transform: translateY(-260%); /* the sign under it goes up with it */
 }
-/* the grain of the pictures runs along them, so an upright plank is one turned on its end */
-.j3d-scale::before {
+.j3d-scale[data-hung='true'] {
+  animation: j3d-lower 0.85s cubic-bezier(0.3, 0.7, 0.35, 1) both;
+}
+.j3d-scale[data-hung='false'] {
+  animation: j3d-lower 0.45s cubic-bezier(0.4, 0, 0.7, 0.4) reverse both;
+}
+.j3d-scale-plank {
+  position: absolute;
+  inset: var(--scale-gap) 0 0;
+}
+.j3d-scale-plank::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 100%;
-  width: 100cqh;
-  height: 100cqw;
+  inset: 0;
   border: 0 solid transparent;
   border-image: url('/journey/plank-c.webp') 40 80 fill / 9px 20px;
-  transform: rotate(90deg);
-  transform-origin: 0 0;
-  filter: drop-shadow(8px 0 8px rgb(10 20 12 / 42%));
+  filter: drop-shadow(0 8px 8px rgb(10 20 12 / 42%));
 }
-.j3d-scale::after {
-  content: '';
+/* over the plank and round it, near either end */
+.j3d-scale-rope {
   position: absolute;
-  bottom: calc(100% - 10px);
-  left: calc(50% - 4px);
-  z-index: -1;
-  width: 8px;
-  height: 130px;
+  top: -140px;
+  left: 14px;
+  width: 9px;
+  height: 148px;
+  border-radius: 0 0 4px 4px;
   background:
     linear-gradient(90deg, rgb(40 22 6 / 55%), transparent 35% 60%, rgb(40 22 6 / 60%)),
     repeating-linear-gradient(-32deg, #b8925c 0 4px, #7d5a30 5px 6px);
+  box-shadow: 0 2px 3px rgb(20 8 0 / 55%);
+}
+.j3d-scale-rope + .j3d-scale-rope {
+  right: 14px;
+  left: auto;
 }
 .j3d-scale-track {
   position: absolute;
-  inset: 28px 0 28px 17px;
+  inset: 31px 62px auto;
+  height: 4px;
 }
-/* a groove cut down the plank, and the gold let into it as far as he has come */
+/* a groove cut along the plank, and the gold let into it as far as he has come */
 .j3d-scale-track::before,
 .j3d-scale-inlay {
   content: '';
   position: absolute;
-  top: 0;
-  left: -2px;
-  width: 4px;
-  height: 100%;
+  inset: 0;
   border-radius: 2px;
 }
 .j3d-scale-track::before {
@@ -3293,14 +3306,14 @@ html:has(.j3d-page) {
   box-shadow: 0 0 0 1px rgb(255 216 143 / 16%);
 }
 .j3d-scale-inlay {
-  background: linear-gradient(90deg, #f3b545, #ffe3a3 45%, #c98a22);
-  transform: scaleY(var(--along));
+  background: linear-gradient(#f3b545, #ffe3a3 45%, #c98a22);
+  transform: scaleX(var(--along));
   transform-origin: 0 0;
 }
 .j3d-scale-mark {
   position: absolute;
-  top: calc(var(--mark) * 100%);
-  left: 0;
+  top: 2px;
+  left: calc(var(--mark) * 100%);
 }
 /* a peg: iron until it is reached, then brass. Those that open a level are larger, and set askew */
 .j3d-scale-mark::before {
@@ -3313,7 +3326,7 @@ html:has(.j3d-page) {
   transition: box-shadow 0.4s ease;
 }
 .j3d-scale-mark[data-opens='true']::before {
-  inset: -6.5px;
+  inset: -6px;
   border-radius: 2px;
   rotate: 45deg;
 }
@@ -3326,31 +3339,37 @@ html:has(.j3d-page) {
 .j3d-scale-mark[data-here='true']::before {
   animation: j3d-reach 0.9s ease-out;
 }
-.j3d-scale-mark b {
+/* its date: the month over the groove, where there is one, and the year under it */
+.j3d-scale-mark b,
+.j3d-scale-mark i {
   position: absolute;
-  left: 11px;
-  font-weight: inherit;
-  opacity: 0.62;
-  translate: 0 -50%;
+  top: 12px;
+  font: inherit;
+  opacity: 0.66;
+  translate: -50% 0;
   transition: opacity 0.4s ease;
 }
-.j3d-scale-mark[data-reached='true'] b {
+.j3d-scale-mark i {
+  top: -22px;
+  font-size: 11.5px;
+  color: #fff1d6;
+}
+.j3d-scale-mark[data-reached='true'] :is(b, i) {
   opacity: 1;
 }
-.j3d-scale-hat,
-.j3d-scale-pointer {
+.j3d-scale-hat {
   position: absolute;
   top: 0;
   left: 0;
-  height: 100%;
-  transform: translateY(calc(var(--along) * 100%));
+  width: 100%;
+  transform: translateX(calc(var(--along) * 100%));
 }
 .j3d-scale-hat svg {
   position: absolute;
-  top: -17px;
-  left: -16px;
-  width: 32px;
-  height: 32px;
+  top: -15px;
+  left: -14px;
+  width: 28px;
+  height: 28px;
   overflow: visible;
   fill: #d9a75f;
   stroke: #2c1608;
@@ -3361,38 +3380,43 @@ html:has(.j3d-page) {
   fill: #d9532a;
   stroke: none;
 }
+/* the sign, on two bits of string under the middle of the plank, or as near it as the board lets it */
 .j3d-scale-sign {
   position: absolute;
-  top: 0;
-  right: 22px;
+  top: calc(100% + 9px);
+  left: max(50% - 98px, 33em);
   display: grid;
   justify-items: center;
   gap: 5px;
   box-sizing: border-box;
-  width: 186px;
+  width: 196px;
   margin: 0;
-  padding: 13px 20px 15px;
+  padding: 12px 20px 14px;
   border: 0 solid transparent;
   border-image: url('/journey/plank-a.webp') 40 80 fill / 10px 20px;
   text-align: center;
   filter: drop-shadow(0 5px 7px rgb(10 20 12 / 42%));
-  translate: 0 -50%;
+  transform-origin: 50% -9px;
   animation: j3d-turn 0.7s ease-out;
 }
-/* its point, against the hat */
-.j3d-scale-sign::after {
+.j3d-scale-sign::before {
   content: '';
   position: absolute;
-  top: calc(50% - 7px);
-  left: calc(100% - 5px);
-  border: 7px solid transparent;
-  border-right: 0;
-  border-left: 9px solid #e0a63d;
+  top: -13px;
+  left: 36px;
+  z-index: -1;
+  width: calc(100% - 72px);
+  height: 18px;
+  border: solid #b08a55;
+  border-width: 0 2px;
 }
 .j3d-scale-sign span {
   font-size: 10.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+.j3d-scale-sign i {
+  font-style: normal;
 }
 .j3d-scale-sign b {
   font-size: 17px;
@@ -3411,28 +3435,49 @@ html:has(.j3d-page) {
 .j3d-scale-sign[data-opens='true'] span {
   animation: j3d-level 2.4s ease-out;
 }
-/* the one board on this side says it all, and wants the room */
-.j3d-scale-pointer {
-  transition: opacity 0.35s ease;
-}
-.j3d-stage:has(.j3d-board[data-side='right'][data-hung='true']) .j3d-scale-pointer {
-  opacity: 0;
-}
-.dark .j3d-scale {
+.dark .j3d-scale-plank {
   filter: brightness(0.86);
 }
-/* a phone on its side: too short for the years to be told apart */
-@media (min-width: 801px) and (max-height: 520px) {
+/* the board that hangs at the right needs the room the sign is in */
+@media (min-width: 801px) and (max-width: 1180px) {
   .j3d-scale {
-    top: 92px;
-    bottom: 80px;
-    width: 36px;
+    font-size: 11.5px;
   }
   .j3d-scale-track {
-    inset-block: 18px;
+    inset-inline: 46px;
+  }
+  .j3d-scale-sign {
+    transition: opacity 0.35s ease;
+  }
+  .j3d-stage:has(.j3d-board[data-side='right'][data-hung='true']) .j3d-scale-sign {
+    opacity: 0;
+  }
+}
+/* a phone on its side */
+@media (min-width: 801px) and (max-height: 520px) {
+  .j3d-stage {
+    --scale-gap: 5px;
+    --scale-plank: 54px;
+  }
+  .j3d-scale-track {
+    top: 25px;
   }
   .j3d-scale-mark b {
-    display: none;
+    top: 10px;
+  }
+  .j3d-scale-mark i {
+    top: -20px;
+  }
+}
+@keyframes j3d-lower {
+  from {
+    transform: translateY(-260%);
+  }
+  72% {
+    transform: translateY(5%);
+  }
+  to {
+    transform: none;
   }
 }
 @keyframes j3d-turn {
@@ -3480,14 +3525,14 @@ html:has(.j3d-page) {
   top: 0;
   left: clamp(16px, 4.4vw, 88px);
   width: 29em;
-  font-size: clamp(14px, min(1.32vw, 2.25vh), 24px);
+  font-size: clamp(12px, min(1.32vw, 1.95vh), 24px);
   line-height: 1.45;
   text-align: center;
   color: #fff1d6;
   transform: translateY(-130%);
 }
 .j3d-board[data-side='right'] {
-  right: 128px; /* clear of the scale */
+  right: clamp(16px, 3vw, 60px);
   left: auto;
 }
 .j3d-board[data-hung='true'] {
@@ -3502,7 +3547,7 @@ html:has(.j3d-page) {
   display: grid;
   justify-items: center;
   gap: 0.5em;
-  padding-top: clamp(26px, 6vh, 64px);
+  padding-top: calc(var(--scale-foot) + clamp(10px, 3vh, 32px));
   transform-origin: 50% -20em;
   filter: drop-shadow(0 0.7em 0.7em rgb(10 20 12 / 42%));
 }
@@ -4146,47 +4191,26 @@ html:has(.j3d-page) {
   .j3d-scene {
     height: 2735vh;
   }
-  /* the picture is composed to what the scale leaves of the screen */
-  .j3d-type {
-    height: calc(100svh - 62px);
+  .j3d-stage {
+    --scale-gap: 8px;
+    --scale-plank: 48px;
   }
   .j3d-scale {
-    top: calc(100dvh - 68px);
-    right: 80px; /* the arrow back to the top is there */
-    bottom: auto;
+    right: 10px;
     left: 10px;
-    width: auto;
-    height: 54px;
-    font-size: 9.5px;
   }
-  .j3d-scale::before {
-    left: 0;
-    width: 100%;
-    height: 100%;
-    transform: none;
-    filter: drop-shadow(0 4px 6px rgb(10 20 12 / 42%));
+  .j3d-scale-rope {
+    left: 10px;
+    width: 7px;
   }
-  .j3d-scale::after,
-  .j3d-scale-mark b {
-    display: none;
+  .j3d-scale-rope + .j3d-scale-rope {
+    right: 10px;
   }
   .j3d-scale-track {
-    inset: 38px 24px 0;
+    inset: 33px 30px auto;
   }
-  .j3d-scale-track::before,
-  .j3d-scale-inlay {
-    top: -2px;
-    left: 0;
-    width: 100%;
-    height: 4px;
-  }
-  .j3d-scale-inlay {
-    background: linear-gradient(#f3b545, #ffe3a3 45%, #c98a22);
-    transform: scaleX(var(--along));
-  }
-  .j3d-scale-mark {
-    top: 0;
-    left: calc(var(--mark) * 100%);
+  .j3d-scale-mark :is(b, i) {
+    display: none;
   }
   .j3d-scale-mark::before {
     inset: -3.5px;
@@ -4194,45 +4218,35 @@ html:has(.j3d-page) {
   .j3d-scale-mark[data-opens='true']::before {
     inset: -5px;
   }
-  .j3d-scale-hat {
-    width: 100%;
-    transform: translateX(calc(var(--along) * 100%));
-  }
   .j3d-scale-hat svg {
-    top: -16px;
-    left: -13px;
-    width: 26px;
-    height: 26px;
+    top: -13px;
+    left: -12px;
+    width: 24px;
+    height: 24px;
   }
-  /* no room for a sign beside the scale, so it is written on it */
-  .j3d-scale-pointer {
-    top: -30px;
-    width: 100%;
-    height: auto;
-    transform: none;
-  }
-  .j3d-stage:has(.j3d-board[data-side='right'][data-hung='true']) .j3d-scale-pointer {
-    opacity: 1;
-  }
+  /* no room for a sign, so what it says is written on the plank */
   .j3d-scale-sign {
-    position: static;
+    top: 9px;
+    right: 18px;
+    left: 18px;
     display: flex;
     justify-content: center;
     align-items: baseline;
     gap: 7px;
     width: auto;
-    margin: 0 -14px;
     padding: 0;
     border-image: none;
     white-space: nowrap;
     filter: none;
-    translate: none;
+    transform-origin: 50% 50%;
   }
-  .j3d-scale-sign::after {
+  .j3d-scale-sign::before,
+  .j3d-scale-sign i {
     display: none;
   }
   .j3d-scale-sign span {
-    display: none;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
   }
   .j3d-scale-sign b {
     font-size: 11.5px;
@@ -4247,10 +4261,10 @@ html:has(.j3d-page) {
     left: 0;
     width: min(29em, 100vw - 20px);
     margin: 0 auto;
-    font-size: clamp(12px, min(3.55vw, 1.75vh), 19px);
+    font-size: clamp(12px, min(3.55vw, 1.65vh), 19px);
   }
   .j3d-hang {
-    padding-top: clamp(14px, 3vh, 40px);
+    padding-top: calc(var(--scale-foot) + clamp(8px, 1.6vh, 20px));
   }
   .j3d-facts {
     padding-inline: 1.5em;
@@ -4261,9 +4275,7 @@ html:has(.j3d-page) {
   }
   .j3d-skip {
     right: 24px;
-    bottom: calc(
-      100% - 100dvh + 118px
-    ); /* clear of the chapter and the arrow under it, which keeps above the bar */
+    bottom: calc(100% - 100dvh + 80px); /* clear of the arrow under it, which keeps above the bar */
   }
   /* a fire is low on a tall screen, just where this would lie over it */
   .j3d-stage:has(.j3d-camp[data-shown='true']) .j3d-skip {
@@ -4295,7 +4307,7 @@ html:has(.j3d-page) {
     margin-right: calc(6px - var(--inset));
   }
   .j3d-chapter {
-    bottom: 12px;
+    bottom: 28px;
     padding: 8px 16px 10px;
     font-size: 10.5px;
     letter-spacing: 0.04em;
