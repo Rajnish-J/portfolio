@@ -299,14 +299,20 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         }
       }
 
+      const follow = (progress: number) => {
+        reader.current = warp(progress)
+        // from the top of the rail to the bottom, in parts of the mark's own height: 9% of it
+        if (railRef.current)
+          railRef.current.style.transform = `translateY(${((progress * 91) / 0.09).toFixed(1)}%)`
+      }
       const trigger = ScrollTrigger.create({
         trigger: root,
         start: 'top top',
         end: 'bottom bottom',
-        onUpdate: (self) => (reader.current = warp(self.progress)),
+        onUpdate: ({ progress }) => follow(progress),
       })
       triggerRef.current = trigger
-      reader.current = warp(trigger.progress)
+      follow(trigger.progress)
 
       let before = reader.current,
         pace = 0 // of the reader, evened out over a few ticks
@@ -416,6 +422,9 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
           ))}
         </div>
         <div ref={veilRef} className="j3d-veil" aria-hidden="true" />
+        <div className="j3d-rail" aria-hidden="true">
+          <span ref={railRef} />
+        </div>
       </div>
       {CAMPS.map((name) => (
         <JourneyPaper
