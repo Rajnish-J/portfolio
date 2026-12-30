@@ -44,8 +44,8 @@ const flatIntro = (
         <em>next horizon.</em>
       </h1>
       <p className="subpage-lede">
-        A small explorer, a long path, and a career built one useful system at a time. Scroll
-        through the chapters and follow the road.
+        A small explorer, an ancient jungle, and a career built one useful system at a time. Scroll
+        through the chapters and follow the trail to the lost palace.
       </p>
     </section>
     <p className="journey-cue section-wrap">

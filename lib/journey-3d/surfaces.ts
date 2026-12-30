@@ -35,7 +35,7 @@ export const surfaces = Object.fromEntries(
   [...REPEATED, ...NORMALS, ...SKIES, 'leaves', 'grain'].map((name) => [name, { value: null }]),
 ) as unknown as Record<Name, { value: Texture }>
 
-async function bitmap(file: string, flip = true) {
+export async function bitmap(file: string, flip = true) {
   const response = await fetch(file)
   if (!response.ok) throw new Error(`${file}: ${response.status}`)
   return createImageBitmap(await response.blob(), {

@@ -2,10 +2,10 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import { ThemeBootstrap } from '@/components/theme-bootstrap'
-import { HelloBootstrap } from '@/components/hello-bootstrap'
-import { HelloIntro } from '@/components/hello-intro'
+import { Loader } from '@/components/loader'
+import { LoaderBootstrap } from '@/components/loader-bootstrap'
 import { ScrollToTop } from '@/components/scroll-to-top'
-import { GlyphMatrix } from '@/components/glyph-matrix'
+import { Background } from '@/components/background'
 import './globals.css'
 
 // Self-hosted (latin subset) to avoid Turbopack's next/font/google failures. Exposed as
@@ -64,9 +64,9 @@ export default function RootLayout({
     <html lang="en" className={`bg-background ${poppins.variable}`} suppressHydrationWarning>
       <body className="antialiased">
         <ThemeBootstrap />
-        <HelloBootstrap />
-        <HelloIntro />
-        <GlyphMatrix />
+        <LoaderBootstrap />
+        <Loader />
+        <Background />
         {children}
         <ScrollToTop />
         {process.env.NODE_ENV === 'production' && <Analytics />}

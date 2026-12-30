@@ -335,6 +335,8 @@ export function createCamps(time: { value: number }, green: Green, heavy: boolea
     return { name, stop, all, now, thin, middle, fire, sparks, smoke, pool }
   })
 
+  const flare = camps.map(() => 0) // 1 when a fire has just been stirred, and then less
+  let before = 0
   let shine = 0 // how much of the fire's light shows on the ground
   const embers = new Color(),
     ablaze = new Color(),
@@ -344,16 +346,24 @@ export function createCamps(time: { value: number }, green: Green, heavy: boolea
   return {
     group,
     fires: camps.map(({ name }, i) => ({ name, at: heart[i], lit: 0 })),
+    /* A stirred fire throws its light wide for a moment. */
+    poke(name: CampName) {
+      flare[camps.findIndex((one) => one.name === name)] = 1
+    },
     update(s: number, eye: Vector3, near: number, far: number, clock: number) {
       const flicker = 0.88 + 0.08 * Math.sin(clock * 11) + 0.05 * Math.sin(clock * 17.3)
+      const dt = Math.max(0, clock - before)
+      before = clock
       camps.forEach(({ stop, all, now, thin, middle, pool }, i) => {
         all.visible = inView(stop, s, far)
         const caught = all.visible ? smooth(FAR, NEAR, stop.s - s) : 0
         this.fires[i].lit = caught
         if (!all.visible) return
-        now.value = mix(0.13, 1.2, caught)
+        flare[i] = Math.max(0, flare[i] - dt / 1.4)
+        // 0.45 is where the flames themselves flare (LIT in fire.ts)
+        now.value = mix(mix(0.13, 1.2, caught), 0.45, flare[i])
         thin.value = smooth(near, far, eye.distanceTo(middle))
-        pool.opacity = shine * flicker * mix(0.12, 1, caught) * (1 - thin.value)
+        pool.opacity = shine * flicker * mix(0.12, 1, caught) * (1 + flare[i]) * (1 - thin.value)
       })
       // one lot of coals between them, for he is never near both
       const lit = Math.max(...this.fires.map((one) => one.lit))
