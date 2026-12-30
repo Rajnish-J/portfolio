@@ -429,7 +429,9 @@ a {
   justify-content: center;
   min-width: 210px;
 }
-.document-menu-trigger {
+/* Two classes, to win over .button's padding further down: that left the arrow no room. */
+.document-button-group .document-menu-trigger {
+  justify-content: center;
   width: 15%;
   min-width: 42px;
   padding: 14px 8px;
@@ -568,6 +570,32 @@ a {
   align-items: center;
   padding-top: 72px;
   padding-bottom: 72px;
+}
+/* Temporary, with components/background-picker.tsx. */
+.bg-picker {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 45;
+  display: flex;
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.bg-picker button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+}
+.bg-picker select {
+  width: 160px;
+  background: var(--ink);
+  color: inherit;
+  font: 12px var(--font-sans);
+  text-align: center;
+  cursor: pointer;
 }
 .ambient-bg {
   position: fixed;
@@ -1943,6 +1971,7 @@ h2 em {
 }
 .typewriter-word {
   display: inline-block;
+  white-space: nowrap; /* a second line would push the page down */
   color: var(--green);
 }
 .typewriter-caret {

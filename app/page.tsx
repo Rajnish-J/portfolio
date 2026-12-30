@@ -38,7 +38,7 @@ export default async function Page() {
           </div>
           <div className="hero-meta">
             <span>Based in Chennai, India</span>
-            <span>AI Engineer · 2025—now</span>
+            <span>Software Engineer · 2025—now</span>
           </div>
         </div>
         <div className="hero-portrait reveal reveal-delay">
