@@ -3758,7 +3758,7 @@ html:has(.j3d-page) {
     transform: rotate(-0.45deg);
   }
 }
-/* step from stop to stop, collect what is near, and pick the camera angle */
+/* step from stop to stop, and what else the mouse does; with a finger there is only the road */
 .j3d-controls {
   position: absolute;
   bottom: calc(100% - 100dvh + 24px);
@@ -3776,9 +3776,9 @@ html:has(.j3d-page) {
   color: #ffd88f;
   pointer-events: none; /* the gaps between the buttons are the scene's */
 }
-.j3d-controls div {
-  display: flex;
-  gap: 2px;
+.j3d-controls p {
+  margin: 0 0 0 8px;
+  text-shadow: 0 1px 3px #180a00;
 }
 .j3d-controls button {
   pointer-events: auto;
@@ -3800,39 +3800,69 @@ html:has(.j3d-page) {
 .j3d-controls button:hover {
   transform: translateY(-2px);
 }
-.j3d-controls button[aria-pressed='true'] {
-  background: #ffd88f;
-  color: #2b1a0a;
+@media (max-width: 800px), (pointer: coarse) {
+  .j3d-controls {
+    display: none;
+  }
 }
-.j3d-controls .j3d-lens {
-  display: none;
+/* a relic is his: a plank comes up with its name on, and goes again */
+.j3d-award {
+  position: absolute;
+  bottom: calc(100% - 100dvh + 24px);
+  left: 58%; /* between the hints and the way to today */
+  z-index: 3;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
-/* lit up while there is one within reach */
-.j3d-relic[data-near='true'] {
-  border-color: #ffd88f;
-  animation: j3d-beckon 1.8s ease-in-out infinite;
+.j3d-award p {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 30px 12px 22px;
+  border: 0 solid transparent;
+  border-image: url('/journey/plank-b.webp') 40 80 fill / 10px 22px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #fff1d6;
+  text-shadow: 0 1px 2px rgb(24 10 0 / 90%);
+  animation: j3d-award 3.8s both;
 }
-.j3d-controls .j3d-relic[data-near='false'] {
-  cursor: default;
-}
-.j3d-relic span {
+.j3d-award b {
+  display: block;
+  font:
+    800 16px/1.3 var(--j-carved),
+    Georgia,
+    serif;
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  animation: j3d-found 0.6s ease-out;
+  color: #ffd88f;
 }
-@keyframes j3d-beckon {
-  50% {
-    box-shadow: 0 0 14px 2px rgb(255 199 102 / 65%);
+.j3d-award svg {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  fill: #ffd88f;
+  filter: drop-shadow(0 0 7px rgb(255 190 80 / 80%));
+  animation: j3d-spin 1.1s 0.15s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes j3d-award {
+  from {
+    opacity: 0;
+    transform: translateY(60px) scale(0.9);
   }
-}
-@keyframes j3d-found {
-  40% {
-    transform: scale(1.3);
+  10% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.03);
   }
-}
-@media (pointer: coarse) {
-  .j3d-controls button {
-    min-width: 44px;
-    height: 44px;
+  14%,
+  88% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(24px);
   }
 }
 /* a horizontal drag looks around; a vertical one still scrolls */
@@ -4383,22 +4413,26 @@ html:has(.j3d-page) {
     right: 24px;
     bottom: calc(100% - 100dvh + 80px); /* clear of the arrow under it, which keeps above the bar */
   }
-  /* one row beside the arrow, under his feet */
-  .j3d-controls {
-    bottom: calc(100% - 100dvh + 24px);
+  /* beside the arrow, where the chapter's sign makes way for it */
+  .j3d-award {
     left: 12px;
-    gap: 4px;
     max-width: calc(100% - 84px);
+    transform: none;
   }
-  .j3d-controls button {
-    padding: 0 8px;
+  .j3d-award p {
+    gap: 8px;
+    padding: 6px 20px 8px 14px;
+    font-size: 11.5px;
   }
-  .j3d-controls div {
-    display: none;
+  .j3d-award b {
+    font-size: 13px;
   }
-  .j3d-controls .j3d-lens {
-    display: grid;
-    min-width: 58px;
+  .j3d-award svg {
+    width: 30px;
+    height: 30px;
+  }
+  .j3d-stage:has(.j3d-award p) .j3d-chapter {
+    visibility: hidden;
   }
   /* a fire is low on a tall screen, just where this would lie over it */
   .j3d-stage:has(.j3d-camp[data-shown='true']) .j3d-skip {
@@ -4430,7 +4464,7 @@ html:has(.j3d-page) {
     margin-right: calc(6px - var(--inset));
   }
   .j3d-chapter {
-    bottom: 134px; /* over the controls, and the way to today */
+    bottom: 28px;
     padding: 8px 16px 10px;
     font-size: 10.5px;
     letter-spacing: 0.04em;

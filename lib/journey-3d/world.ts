@@ -69,13 +69,10 @@ import { gustAt, wind } from './wind'
 
 const PRINTS = 90
 
-/* The lens the reader picks, on top of the route's own shot: `lift` raises it, `near` draws it in. */
-const VIEWS = {
-  trail: { lift: 0, near: 0 },
-  eagle: { lift: 7, near: -0.15 },
-  close: { lift: 0, near: 0.35 },
-}
-export type View = keyof typeof VIEWS
+/* The reader's own zoom, on top of the route's shot: all the way in, he fills more of the picture;
+   all the way out, the lens is up over the trees. `near` draws it in, `lift` raises it. */
+const CLOSE = { near: 0.35 },
+  ABOVE = { near: -0.15, lift: 7 }
 
 export type JourneyWorld = Awaited<ReturnType<typeof createJourneyWorld>>
 
@@ -99,8 +96,8 @@ function pacer(): Pause {
    for as long as it is in the picture. */
 export type OnCamp = (name: CampName, x: number, y: number, shown: boolean) => void
 
-/* How many relics have been picked up, and whether one is near enough to be, when either changes. */
-export type OnRelics = (found: number, near: boolean) => void
+/* A relic has been picked up: how many that makes, and the milestone it stood for. */
+export type OnRelic = (found: number, name: string) => void
 
 export async function createJourneyWorld(
   canvas: HTMLCanvasElement,
@@ -108,8 +105,8 @@ export async function createJourneyWorld(
     heavy,
     onSky,
     onCamp,
-    onRelics,
-  }: { heavy: boolean; onSky?: (colour: string) => void; onCamp?: OnCamp; onRelics?: OnRelics },
+    onRelic,
+  }: { heavy: boolean; onSky?: (colour: string) => void; onCamp?: OnCamp; onRelic?: OnRelic },
 ) {
   await loadSurfaces(heavy)
   const pause = pacer()
@@ -178,7 +175,10 @@ export async function createJourneyWorld(
   await pause()
   const camps = createCamps(shared.time, green, heavy)
   await pause()
-  const relics = createRelics()
+  const relics = createRelics((found, name) => {
+    // those already behind him when the page opens are his without a word
+    if (frame) onRelic?.(found, name)
+  })
   await pause()
   const weather = createWeather(heavy, sunWay)
   const heavens = createSky()
@@ -288,7 +288,7 @@ export async function createJourneyWorld(
     palette: Palette = palettes.light,
     shownSky = ''
   const drift = { x: 0, y: 0 }
-  let view: View = 'trail',
+  let zoom = 0, // -1 is close, 0 the route's own shot, 1 high above
     orbit = 0 // radians the reader has dragged the lens round the traveller
   const lens = { lift: 0, near: 0, orbit: 0 }
   const focus = new Vector3()
@@ -296,8 +296,8 @@ export async function createJourneyWorld(
   function direct(dt: number) {
     // under the leaves and the gateway's lintel until the road comes out of the forest
     const room = mix(0.3, 1, smooth(12.6, 14.6, moment))
-    lens.lift = damp(lens.lift, VIEWS[view].lift * room, 3, dt)
-    lens.near = damp(lens.near, VIEWS[view].near, 3, dt)
+    lens.lift = damp(lens.lift, Math.max(0, zoom) * ABOVE.lift * room, 3, dt)
+    lens.near = damp(lens.near, zoom > 0 ? zoom * ABOVE.near : -zoom * CLOSE.near, 3, dt)
     lens.orbit = damp(lens.orbit, orbit, 4, dt)
     roadPoint(traveller.s, 0, focus)
     focus.y += 1.2
@@ -420,11 +420,6 @@ export async function createJourneyWorld(
       palace.shade(renderer)
       if (cold.length) warm(1)
       renderer.render(scene, camera)
-      if (onRelics) {
-        const near = relics.nearest(s) >= 0
-        if (relics.found !== told.found || near !== told.near)
-          onRelics((told.found = relics.found), (told.near = near))
-      }
       if (onCamp)
         for (const { name, at: fire, lit } of camps.fires) {
           warmth.copy(fire).project(camera)
@@ -482,7 +477,6 @@ export async function createJourneyWorld(
     things.forEach((one, i) => Object.assign(one, before[i]))
   }
 
-  const told = { found: -1, near: false }
   let disposed = false
   let frame = 0,
     last = 0,
@@ -543,13 +537,10 @@ export async function createJourneyWorld(
     touch(x: number, y: number) {
       touchable(x, y)?.()
     },
-    takeNearest() {
-      const i = relics.nearest(traveller.s)
-      if (i >= 0) relics.take(i)
-    },
     stir: camps.poke,
-    setView(next: View) {
-      view = next
+    /* In (less than 0) or out by so much, as far as it goes either way. */
+    zoomBy(amount: number) {
+      zoom = Math.max(-1, Math.min(1, zoom + amount))
     },
     setOrbit(radians: number) {
       orbit = radians

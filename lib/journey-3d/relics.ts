@@ -1,5 +1,6 @@
-/* The relics: a small brass sun hung in the air beside the road at every milestone, for the reader
-   to pick up. It turns, and glows as the traveller comes near; taken, it goes in a burst of sparks.
+/* The relics: a small brass sun hung in the air beside the road at every milestone, picked
+   up as the traveller walks past, or before that if the reader touches it. It turns, and glows as he
+   comes near; taken, it goes in a burst of sparks.
    What has been taken is remembered for as long as the page is open. */
 
 import {
@@ -31,7 +32,7 @@ const REACH = 9, // metres ahead of him, or behind, at which one can be taken
   SPARKS = 22,
   BURST = 0.9 // seconds
 
-export function createRelics() {
+export function createRelics(onTake?: (found: number, name: string) => void) {
   const group = new Group()
   const brass = new MeshLambertMaterial()
   gilded(brass, { size: 6, goes: true })
@@ -64,7 +65,7 @@ export function createRelics() {
     root.position.copy(at)
     root.add(body, halo)
     group.add(root)
-    return { s, at, root, body, halo, taken: false }
+    return { s, at, root, body, halo, name: mark.name, taken: false }
   })
 
   /* One burst between them: nobody takes two at once. */
@@ -88,30 +89,27 @@ export function createRelics() {
   })
   let since = BURST
 
-  const within = (s: number) =>
-    relics.flatMap((one, i) => (!one.taken && Math.abs(one.s - s) < REACH ? [i] : []))
+  /* One or more at once: only the last of them bursts, and is told of. */
+  const take = (...which: number[]) => {
+    const fresh = which.filter((i) => !relics[i].taken)
+    if (!fresh.length) return
+    for (const i of fresh) relics[i].taken = true
+    const last = relics[fresh[fresh.length - 1]]
+    burst.position.copy(last.at)
+    since = 0
+    onTake?.(relics.filter((one) => one.taken).length, last.name)
+  }
 
   return {
     group,
     at: relics.map((one) => one.at),
-    get found() {
-      return relics.filter((one) => one.taken).length
-    },
-    /* Those that can be taken from `s`, and the nearest of them, or -1. */
-    within,
-    nearest: (s: number) =>
-      within(s).reduce(
-        (best, i) =>
-          best < 0 || Math.abs(relics[i].s - s) < Math.abs(relics[best].s - s) ? i : best,
-        -1,
-      ),
-    take(i: number) {
-      if (relics[i].taken) return
-      relics[i].taken = true
-      burst.position.copy(relics[i].at)
-      since = 0
-    },
+    /* Those that can be taken from `s`. */
+    within: (s: number) =>
+      relics.flatMap((one, i) => (!one.taken && Math.abs(one.s - s) < REACH ? [i] : [])),
+    take,
     update(s: number, time: number, dt: number) {
+      // his once it is behind him, whether he walked there or the mist carried him
+      take(...relics.flatMap((one, i) => (one.s <= s ? [i] : [])))
       relics.forEach(({ s: place, at, root, body, halo, taken }, i) => {
         const away = Math.abs(place - s)
         root.visible = !taken && away < SEEN
