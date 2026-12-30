@@ -14,7 +14,7 @@ import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
-import { ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowDown, ChevronLeft, ChevronRight, Minus, Plus, Settings } from 'lucide-react'
 import {
   beats,
   chapterOneLabel,
@@ -488,15 +488,62 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
           Skip to today <ArrowDown size={15} aria-hidden="true" />
         </button>
         {ready && (
-          <div className="j3d-controls">
-            <button type="button" aria-label="Previous stop" onClick={() => travel(-1)}>
-              <ChevronLeft size={16} aria-hidden="true" />
+          <>
+            <button
+              type="button"
+              className="j3d-gear"
+              aria-label="Settings and controls"
+              popoverTarget="journey-controls"
+            >
+              <Settings size={20} aria-hidden="true" />
             </button>
-            <button type="button" aria-label="Next stop" onClick={() => travel(1)}>
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-            <p>Ctrl + scroll to zoom · drag to look around</p>
-          </div>
+            {/* a native popover: Escape or a press anywhere else puts it away */}
+            <div
+              id="journey-controls"
+              className="j3d-controls"
+              popover="auto"
+              role="dialog"
+              aria-label="Settings and controls"
+            >
+              <h2>Controls</h2>
+              <div>
+                <span>Walk</span>
+                <button type="button" aria-label="Previous stop" onClick={() => travel(-1)}>
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Next stop" onClick={() => travel(1)}>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <div>
+                <span>Zoom</span>
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => worldRef.current?.zoomBy(0.34)}
+                >
+                  <Minus size={18} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => worldRef.current?.zoomBy(-0.34)}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <ul className="j3d-by-mouse">
+                <li>Scroll to walk</li>
+                <li>Ctrl + scroll to zoom</li>
+                <li>Drag to look around</li>
+              </ul>
+              <ul className="j3d-by-touch">
+                <li>Swipe up to walk</li>
+                <li>Pinch to zoom</li>
+                <li>Swipe sideways to look around</li>
+              </ul>
+            </div>
+          </>
         )}
         {/* always there, so that what is put in it is read out */}
         <div className="j3d-award" role="status">

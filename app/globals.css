@@ -3758,58 +3758,100 @@ html:has(.j3d-page) {
     transform: rotate(-0.45deg);
   }
 }
-/* step from stop to stop, and what else the mouse does; with a finger there is only the road */
-.j3d-controls {
+/* the one button over the scene for its controls, and the plank they are kept on until it is pressed */
+.j3d-gear,
+.j3d-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #b08a55;
+  border-radius: 8px;
+  background: rgb(43 26 10 / 85%);
+  color: #ffd88f;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.j3d-gear:hover,
+.j3d-controls button:hover {
+  background: #5a3a1a;
+}
+.j3d-gear:focus-visible,
+.j3d-controls button:focus-visible {
+  outline: 2px solid #ffd88f;
+  outline-offset: 2px;
+}
+.j3d-gear {
   position: absolute;
   bottom: calc(100% - 100dvh + 24px);
   left: 16px;
   z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 32px);
+}
+.j3d-controls {
+  position: fixed;
+  inset: auto auto 78px 16px;
+  width: 236px;
+  margin: 0;
+  padding: 14px 16px 16px;
+  border: 1px solid #b08a55;
+  border-radius: 10px;
+  background: rgb(43 26 10 / 94%);
   font:
-    800 12px/1 var(--j-carved),
+    500 13px/1.6 var(--font-poppins),
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: #fff1d6;
+}
+.j3d-controls:popover-open {
+  animation: j3d-unfold 0.2s ease-out;
+}
+@keyframes j3d-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.j3d-controls h2 {
+  margin: 0 0 8px;
+  font:
+    800 16px/1.3 var(--j-carved),
     Georgia,
     serif;
   color: #ffd88f;
-  pointer-events: none; /* the gaps between the buttons are the scene's */
 }
-.j3d-controls p {
-  margin: 0 0 0 8px;
-  text-shadow: 0 1px 3px #180a00;
+.j3d-controls div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
 }
-.j3d-controls button {
-  pointer-events: auto;
-  display: grid;
-  place-items: center;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid #b08a55;
-  border-radius: 6px;
-  background: rgb(43 26 10 / 85%);
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  transition:
-    transform 0.15s,
-    background 0.15s;
+.j3d-controls div span {
+  flex: 1;
 }
-.j3d-controls button:hover {
-  transform: translateY(-2px);
+.j3d-controls ul {
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid rgb(255 216 143 / 34%);
+  list-style: none;
 }
-@media (max-width: 800px), (pointer: coarse) {
-  .j3d-controls {
+.j3d-by-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .j3d-by-mouse {
     display: none;
+  }
+  .j3d-by-touch {
+    display: block;
   }
 }
 /* a relic is his: a plank comes up with its name on, and goes again */
 .j3d-award {
   position: absolute;
   bottom: calc(100% - 100dvh + 24px);
-  left: 58%; /* between the hints and the way to today */
+  left: 58%; /* between the chapter's sign and the way to today */
   z-index: 3;
   transform: translateX(-50%);
   pointer-events: none;
@@ -4307,8 +4349,8 @@ html:has(.j3d-page) {
 }
 .j3d-chapter {
   position: absolute;
-  bottom: 72px; /* over the controls */
-  left: clamp(16px, 4.4vw, 88px);
+  bottom: 22px;
+  left: max(72px, 4.4vw); /* beside the gear */
   margin: 0;
   padding: 9px 22px 11px;
   border: 0 solid transparent;
@@ -4413,10 +4455,16 @@ html:has(.j3d-page) {
     right: 24px;
     bottom: calc(100% - 100dvh + 80px); /* clear of the arrow under it, which keeps above the bar */
   }
-  /* beside the arrow, where the chapter's sign makes way for it */
-  .j3d-award {
+  .j3d-gear {
     left: 12px;
-    max-width: calc(100% - 84px);
+  }
+  .j3d-controls {
+    left: 12px;
+  }
+  /* between the gear and the arrow, where the chapter's sign makes way for it */
+  .j3d-award {
+    left: 64px;
+    max-width: calc(100% - 136px);
     transform: none;
   }
   .j3d-award p {
@@ -4465,6 +4513,8 @@ html:has(.j3d-page) {
   }
   .j3d-chapter {
     bottom: 28px;
+    left: 62px;
+    max-width: calc(100% - 134px); /* short of the arrow */
     padding: 8px 16px 10px;
     font-size: 10.5px;
     letter-spacing: 0.04em;
