@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Mail } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { contactInfo } from '@/lib/portfolio-data'
 import { socialLinks } from '@/components/portfolio-enhancements'
 import { StaggeredMenu, type StaggeredMenuHandle } from '@/components/staggered-menu'
 
@@ -99,6 +100,14 @@ export function SiteHeader({ variant = 'subpage' }: { variant?: 'home' | 'subpag
         ))}
       </nav>
       <div className="header-actions">
+        <a
+          className="header-mail"
+          href={`mailto:${contactInfo.email}`}
+          aria-label="Get in touch"
+          title="Get in touch"
+        >
+          <Mail size={16} />
+        </a>
         <ThemeToggle />
       </div>
       <StaggeredMenu

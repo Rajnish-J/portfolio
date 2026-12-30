@@ -1,5 +1,6 @@
 import Image from 'next/image'
-import { ArrowUpRight } from 'lucide-react'
+import Link from 'next/link'
+import { ArrowUpRight, Compass } from 'lucide-react'
 import { ContactSection } from '@/components/contact-section'
 import { DocumentDownload } from '@/components/document-download'
 import { SiteHeader } from '@/components/site-header'
@@ -31,9 +32,9 @@ export default async function Page() {
           </p>
           <div className="hero-actions">
             <DocumentDownload />
-            <a className="text-link" href={`mailto:${contactInfo.email}`}>
-              Get in touch <ArrowUpRight size={16} />
-            </a>
+            <Link className="button button-story" href="/journey">
+              <Compass size={16} /> My story
+            </Link>
           </div>
           <div className="hero-meta">
             <span>Based in Chennai, India</span>
