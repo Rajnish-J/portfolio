@@ -109,24 +109,13 @@ export default async function GithubPage() {
             <LanguageBar languages={stats.languages} />
           </section>
 
-          <div className="gh-columns">
-            {stats.recentRepos.length > 0 && (
-              <section className="gh-card">
-                <header>
-                  <h2>Actively working on</h2>
-                  <p>Most commits in the last 12 months.</p>
-                </header>
-                <GithubRepos repos={stats.recentRepos} />
-              </section>
-            )}
-            <section className="gh-card">
-              <header>
-                <h2>Repos worth a look</h2>
-                <p>Featured on my profile.</p>
-              </header>
-              <GithubRepos repos={stats.topRepos} />
-            </section>
-          </div>
+          <section className="gh-card">
+            <header>
+              <h2>Repos</h2>
+              <p>Where most of my commits went in the last 12 months, and the ones worth a look.</p>
+            </header>
+            <GithubRepos recent={stats.recentRepos} featured={stats.topRepos} />
+          </section>
         </div>
       ) : (
         <section className="section-wrap section-block-tight">

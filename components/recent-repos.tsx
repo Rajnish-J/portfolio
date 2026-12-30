@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react'
 import type { RecentRepo } from '@/lib/github'
 
 export function formatRelativeTime(dateString: string) {
@@ -17,13 +18,7 @@ export function RecentRepos({ repos }: { repos: RecentRepo[] }) {
   return (
     <div className="recent-repo-list compact">
       {repos.map((repo) => (
-        <a
-          className="recent-repo-item"
-          href={repo.url}
-          target="_blank"
-          rel="noreferrer"
-          key={repo.name}
-        >
+        <div className="recent-repo-item" key={repo.name}>
           <div>
             <h3>{repo.name}</h3>
           </div>
@@ -38,8 +33,18 @@ export function RecentRepos({ repos }: { repos: RecentRepo[] }) {
               {repo.commits} commit{repo.commits === 1 ? '' : 's'}
             </span>
             <span className="recent-repo-time">{formatRelativeTime(repo.pushedAt)}</span>
+            <a
+              className="repo-open"
+              href={repo.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Open ${repo.name} on GitHub`}
+              title="Open on GitHub"
+            >
+              <ArrowUpRight size={16} />
+            </a>
           </div>
-        </a>
+        </div>
       ))}
     </div>
   )

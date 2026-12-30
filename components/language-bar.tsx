@@ -17,7 +17,9 @@ export function LanguageBar({ languages }: { languages: LanguageStat[] }) {
           <span className="language-legend-item" key={language.name}>
             <span className="language-dot" style={{ background: language.color }} />
             {language.name}
-            <span className="github-lang-mini-percent">{Math.round(language.percent)}%</span>
+            <span className="github-lang-mini-percent">
+              {language.percent < 1 ? '<1' : Math.round(language.percent)}%
+            </span>
           </span>
         ))}
       </div>

@@ -2380,21 +2380,39 @@ h2 em {
   min-width: 100%;
 }
 .heatmap-cell {
+  /* the empty day, and how much green each level takes; light mode needs more of both to show */
+  --empty: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --mix: 0%;
   aspect-ratio: 1;
   border-radius: 3px;
-  background: var(--line);
+  background: var(--empty);
 }
 .heatmap-cell[data-level='1'] {
-  background: color-mix(in srgb, var(--green) 30%, var(--paper));
+  --mix: 48%;
 }
 .heatmap-cell[data-level='2'] {
-  background: color-mix(in srgb, var(--green) 55%, var(--paper));
+  --mix: 68%;
 }
 .heatmap-cell[data-level='3'] {
-  background: color-mix(in srgb, var(--green) 75%, var(--paper));
+  --mix: 86%;
 }
 .heatmap-cell[data-level='4'] {
-  background: color-mix(in srgb, var(--green) 100%, var(--paper));
+  --mix: 100%;
+}
+.dark .heatmap-cell {
+  --empty: var(--line);
+}
+.dark .heatmap-cell[data-level='1'] {
+  --mix: 30%;
+}
+.dark .heatmap-cell[data-level='2'] {
+  --mix: 55%;
+}
+.dark .heatmap-cell[data-level='3'] {
+  --mix: 75%;
+}
+.heatmap-cell:not([data-level='0']) {
+  background: color-mix(in srgb, var(--green) var(--mix), var(--paper));
 }
 .language-bar {
   display: flex;
@@ -2463,6 +2481,13 @@ h2 em {
   font-size: 12px;
   letter-spacing: 0;
 }
+:root:not(.dark) .gh-strip,
+:root:not(.dark) .gh-card {
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+:root:not(.dark) .gh-strip > .is-accent {
+  background: color-mix(in srgb, var(--green) 28%, transparent);
+}
 .gh-card {
   min-width: 0;
   padding: 24px;
@@ -2500,49 +2525,73 @@ h2 em {
   font-size: 20px;
   letter-spacing: -0.03em;
 }
-.gh-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-}
-.gh-columns > :only-child {
-  grid-column: 1 / -1;
-}
 .gh-repos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.gh-repos a {
-  display: block;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+.gh-repos li {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  border-radius: 14px;
 }
-.gh-repos li:last-child a {
-  padding-bottom: 0;
+.gh-repo-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
 }
 .gh-repos h3 {
   margin: 0;
   font-size: 15px;
   font-weight: 500;
+  line-height: 1.35;
+  padding-top: 6px;
   overflow-wrap: anywhere;
 }
-.gh-repos a:hover h3 {
-  color: var(--green);
-}
 .gh-repos p {
-  margin: 3px 0 0;
+  margin: 2px 0 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.45;
 }
+.repo-open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.recent-repo-meta .repo-open {
+  margin-left: auto;
+}
+.repo-open:hover {
+  background: var(--green);
+  color: var(--background);
+}
 .gh-repo-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 8px;
+  gap: 4px 14px;
+  margin-top: auto;
+  padding-top: 12px;
   color: var(--muted);
   font-size: 12px;
+}
+.gh-repo-meta > .gh-repo-featured {
+  color: var(--green);
+  font-weight: 500;
 }
 .gh-repo-meta > span {
   display: inline-flex;
@@ -2569,8 +2618,8 @@ h2 em {
   .gh-board .gh-activity {
     grid-template-columns: repeat(3, 1fr);
   }
-  .gh-columns {
-    grid-template-columns: 1fr;
+  .gh-repos {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
