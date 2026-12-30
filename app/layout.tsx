@@ -66,8 +66,7 @@ export default function RootLayout({
         <ThemeBootstrap />
         <LoaderBootstrap />
         <Loader />
-        {/* the picker is for choosing a background, and never on the live site */}
-        <Background trying={process.env.VERCEL_ENV !== 'production'} />
+        <Background />
         {children}
         <ScrollToTop />
         {process.env.NODE_ENV === 'production' && <Analytics />}
