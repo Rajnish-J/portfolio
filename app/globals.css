@@ -1254,6 +1254,9 @@ h2 em {
    so the two read as one stacked pair rather than two loose rows. */
 .page-back {
   display: inline-flex;
+  /* above the h1: its tight line-height lets its text box spill up over this link */
+  position: relative;
+  z-index: 1;
   margin: -8px 0 16px;
 }
 .page-back:hover {
