@@ -1,17 +1,10 @@
 import Link from 'next/link'
-import localFont from 'next/font/local'
 import { ArrowUpRight } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { BackLink } from '@/components/back-link'
 import { CertificateShowcase } from '@/components/certificate-showcase'
 import { certifications } from '@/lib/portfolio-data'
-
-const serif = localFont({
-  src: '../journey/fonts/instrument-serif-italic-latin.woff2',
-  style: 'italic',
-  variable: '--font-certificate',
-})
 
 export const metadata = {
   title: 'Certifications — Rajnish J',
@@ -20,9 +13,9 @@ export const metadata = {
 
 export default function CertificationsPage() {
   return (
-    <main className={serif.variable}>
+    <main>
       <SiteHeader />
-      <section className="subpage-hero section-wrap">
+      <section className="subpage-hero certificates-hero section-wrap">
         <p className="eyebrow">Certifications & courses</p>
         <BackLink href="/#credentials" label="Back home" />
         <h1>
@@ -31,13 +24,13 @@ export default function CertificationsPage() {
           <em>learning.</em>
         </h1>
         <p className="subpage-lede">
-          The certifications and structured courses behind the work, one at a time.
+          The certifications and courses I have finished, and what each one taught me.
         </p>
       </section>
       <CertificateShowcase certificates={certifications} />
       <SiteFooter>
-        <Link href="/work">
-          See the work <ArrowUpRight size={15} />
+        <Link href="/builds">
+          See the builds <ArrowUpRight size={15} />
         </Link>
       </SiteFooter>
     </main>

@@ -37,11 +37,15 @@ No theme provider or context. [components/theme-bootstrap.tsx](components/theme-
 
 ## Content model
 
-[lib/portfolio-data.ts](lib/portfolio-data.ts) is the single source for `projects`, `journey`, `posts`, and `postBodies`. The dynamic routes `app/projects/[slug]` and `app/blog/[slug]` derive `generateStaticParams` from those arrays and 404 on unknown slugs, so adding a project or post is a data-file edit only.
+[lib/portfolio-data.ts](lib/portfolio-data.ts) is the single source for `projects`, `journey`, `posts`, and `postBodies`. The dynamic routes `app/builds/[slug]` and `app/blog/[slug]` derive `generateStaticParams` from those arrays and 404 on unknown slugs, so adding a project or post is a data-file edit only. On the site the projects are called **builds** (`/builds`); `next.config.mjs` redirects the old `/work` and `/projects/...`.
 
 Caveat: the homepage timeline reads `journey` from there, but `/journey` tells the same career in its own words: [lib/journey-beats.ts](lib/journey-beats.ts) (the scroll scenes) and [lib/journey-story.ts](lib/journey-story.ts) (the plain timeline shown for reduced motion). Update all three when changing career facts. The papers at the campfires need nothing: [lib/journey-checkpoints.ts](lib/journey-checkpoints.ts) builds them from `journey-story.ts`. Awards, courses and certificates on the journey are the `milestones` in `journey-story.ts`; the homepage lists its own `achievements` and `certifications`.
 
-Certificates live in `certifications` in the same file. `/certifications` shows each one standing up as it is scrolled ([components/certificate-showcase.tsx](components/certificate-showcase.tsx)); to replace a drawn placeholder with a photo, put the file in `public/certificates/` and set the entry's `image`.
+Certificates live in `certifications` in the same file. List only finished ones, newest first. `/certifications` shows them all with an index beside them ([components/certificate-showcase.tsx](components/certificate-showcase.tsx)); a new one is an entry there and an image in `public/certificates/`.
+
+## Navigation
+
+`navSections` in [components/main-nav.tsx](components/main-nav.tsx) is the one list behind the desktop dropdowns and the phone menu. Put a new page in one of its groups; Journey, About and Contact stand alone.
 
 ## Contact form
 

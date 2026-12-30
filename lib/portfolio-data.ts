@@ -364,33 +364,124 @@ export const achievements = [
   { title: 'Emerging Star Award', org: 'Synergech Technologies', date: '2025' },
 ]
 
-// `image` is a file in public/certificates, e.g. '/certificates/ai-103.webp'.
-// Without one, /certifications draws a placeholder frame.
-// `headline` is the large word the certificate rises over there.
+// Only what is finished, newest first. `id` is the entry's address on /certifications, `short` its
+// name in the index there, and `image` a file in public/certificates.
 export type Certification = {
+  id: string
+  kind: 'Certification' | 'Course'
   title: string
-  headline: string
+  short: string
   issuer: string
-  date?: string
-  image?: string
+  started?: string
+  completed: string
+  expires?: string
+  credentialId?: string
+  score?: string
+  learned: string[]
+  image: string
 }
 
 export const certifications: Certification[] = [
   {
+    id: 'azure-ai-103',
+    kind: 'Certification',
     title: 'Microsoft Certified: Azure AI Apps and Agents Developer Associate (AI-103)',
-    headline: 'AI Certified.',
+    short: 'Azure AI-103',
     issuer: 'Microsoft',
-    date: 'November 2026',
+    completed: 'November 14, 2026',
+    expires: 'November 15, 2027',
+    credentialId: 'DAD7C9DA4044C8E1',
+    learned: [
+      'Planning and managing AI solutions on Azure, and building generative AI apps and agents on top of them.',
+      'Computer vision, text analysis, and pulling useful information out of documents.',
+    ],
+    image: '/certificates/azure-ai-103.webp',
   },
-  { title: 'Claude Code in Action', headline: 'Claude Code.', issuer: 'Anthropic' },
-  { title: 'Building with the Claude API', headline: 'Claude API.', issuer: 'Anthropic' },
-  { title: 'Introduction to Model Context Protocol', headline: 'Hello, MCP.', issuer: 'Anthropic' },
   {
-    title: 'Model Context Protocol: Advanced Topics',
-    headline: 'MCP, Advanced.',
+    id: 'claude-101',
+    kind: 'Course',
+    title: 'Claude 101',
+    short: 'Claude 101',
     issuer: 'Anthropic',
+    started: 'July 29, 2026',
+    completed: 'October 26, 2026',
+    learned: [
+      'Using Claude for everyday work with projects, artifacts, and skills.',
+      'Connecting it to the tools I already use, and running research for deeper questions.',
+    ],
+    image: '/certificates/claude-101.webp',
   },
-  { title: 'Introduction to Agent Skills', headline: 'Agent Skills.', issuer: 'Anthropic' },
+  {
+    id: 'ai-fluency',
+    kind: 'Course',
+    title: 'AI Fluency: Framework & Foundations',
+    short: 'AI Fluency',
+    issuer: 'Anthropic',
+    started: 'July 29, 2026',
+    completed: 'October 25, 2026',
+    score: '8 / 10',
+    learned: [
+      'The 4D framework for working with AI: Delegation, Description, Discernment, and Diligence.',
+      'Deciding what to hand to AI and what to keep, and describing goals so the output is useful.',
+    ],
+    image: '/certificates/ai-fluency.webp',
+  },
+  {
+    id: 'claude-api',
+    kind: 'Course',
+    title: 'Building with the Claude API',
+    short: 'Claude API',
+    issuer: 'Anthropic',
+    started: 'June 10, 2026',
+    completed: 'July 26, 2026',
+    learned: [
+      'Evaluating prompts against test datasets, and giving Claude tools it can call.',
+      'RAG with chunking, embeddings, and reranking, plus prompt caching and agent workflows.',
+    ],
+    image: '/certificates/claude-api.webp',
+  },
+  {
+    id: 'claude-code-in-action',
+    kind: 'Course',
+    title: 'Claude Code in Action',
+    short: 'Claude Code',
+    issuer: 'Anthropic',
+    started: 'June 10, 2026',
+    completed: 'June 22, 2026',
+    learned: [
+      'Writing a lean CLAUDE.md, packaging repeated work as skills, and enforcing rules with hooks.',
+      'Bringing Claude into pull requests through GitHub.',
+    ],
+    image: '/certificates/claude-code-in-action.webp',
+  },
+  {
+    id: 'model-context-protocol',
+    kind: 'Course',
+    title: 'Introduction to Model Context Protocol',
+    short: 'MCP',
+    issuer: 'Anthropic',
+    started: 'June 10, 2026',
+    completed: 'June 14, 2026',
+    learned: [
+      'Building MCP servers and clients in Python, and testing them with the Server Inspector.',
+      'When to reach for each of its three primitives: tools, resources, and prompts.',
+    ],
+    image: '/certificates/model-context-protocol.webp',
+  },
+  {
+    id: 'agent-skills',
+    kind: 'Course',
+    title: 'Introduction to Agent Skills',
+    short: 'Agent Skills',
+    issuer: 'Anthropic',
+    started: 'June 10, 2026',
+    completed: 'June 10, 2026',
+    learned: [
+      'Creating, configuring, and sharing skills, and fixing the ones that fail to trigger.',
+      'Choosing between skills and other Claude Code features, and using them with subagents.',
+    ],
+    image: '/certificates/agent-skills.webp',
+  },
 ]
 
 const rawPosts = [

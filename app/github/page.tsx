@@ -140,8 +140,8 @@ export default async function GithubPage() {
       )}
 
       <SiteFooter>
-        <Link href="/work">
-          See the work <ArrowUpRight size={15} />
+        <Link href="/builds">
+          See the builds <ArrowUpRight size={15} />
         </Link>
       </SiteFooter>
     </main>

@@ -22,9 +22,9 @@ export function WorkFilter({ projects }: { projects: Project[] }) {
             onClick={() => setFilter(item)}
           >
             {item === 'all'
-              ? 'All work'
+              ? 'All builds'
               : item === 'personal'
-                ? 'Personal Projects'
+                ? 'Personal Builds'
                 : 'Office Work'}
           </button>
         ))}
@@ -57,8 +57,8 @@ export function WorkFilter({ projects }: { projects: Project[] }) {
                     <strong>Outcome</strong>
                     {project.impact}
                   </p>
-                  <Link className="text-link" href={`/projects/${project.slug}`}>
-                    Open project <ArrowUpRight size={15} />
+                  <Link className="text-link" href={`/builds/${project.slug}`}>
+                    Open build <ArrowUpRight size={15} />
                   </Link>
                 </div>
               </div>

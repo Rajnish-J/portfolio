@@ -269,8 +269,7 @@ export default async function Page() {
               <li key={item.title}>
                 <span>{item.title}</span>
                 <span className="credential-meta">
-                  {item.issuer}
-                  {item.date ? ` · ${item.date}` : ''}
+                  {item.issuer} · {item.completed}
                 </span>
               </li>
             ))}
