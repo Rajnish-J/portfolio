@@ -16,6 +16,7 @@
      Escape, or click-away, matching how the old nav-drawer's `open` state worked. */
 
 import {
+  Fragment,
   forwardRef,
   useCallback,
   useImperativeHandle,
@@ -25,18 +26,22 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
-import { ArrowUpRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
 
 export interface StaggeredMenuItem {
   label: string
   ariaLabel: string
   link: string
   active?: boolean
+  /** Heading this item is listed under; items of a group must be next to each other. */
+  group?: string
 }
 
 export interface StaggeredMenuSocialItem {
+  /** Read out and shown on hover; only the icon is drawn. */
   label: string
   link: string
+  icon: React.ReactNode
 }
 
 export interface StaggeredMenuHandle {
@@ -361,17 +366,22 @@ export const StaggeredMenu = forwardRef<StaggeredMenuHandle, StaggeredMenuProps>
                 data-numbering={displayItemNumbering || undefined}
               >
                 {items.map((it, idx) => (
-                  <li className="sm-panel-itemWrap" key={it.label + idx}>
-                    <a
-                      className={it.active ? 'sm-panel-item is-active' : 'sm-panel-item'}
-                      href={it.link}
-                      aria-label={it.ariaLabel}
-                      data-index={idx + 1}
-                      onClick={doClose}
-                    >
-                      <span className="sm-panel-itemLabel">{it.label}</span>
-                    </a>
-                  </li>
+                  <Fragment key={it.label + idx}>
+                    {it.group && it.group !== items[idx - 1]?.group && (
+                      <li className="sm-panel-group">{it.group}</li>
+                    )}
+                    <li className={it.group ? 'sm-panel-itemWrap' : 'sm-panel-itemWrap is-alone'}>
+                      <a
+                        className={it.active ? 'sm-panel-item is-active' : 'sm-panel-item'}
+                        href={it.link}
+                        aria-label={it.ariaLabel}
+                        data-index={idx + 1}
+                        onClick={doClose}
+                      >
+                        <span className="sm-panel-itemLabel">{it.label}</span>
+                      </a>
+                    </li>
+                  </Fragment>
                 ))}
               </ul>
             )}
@@ -389,9 +399,10 @@ export const StaggeredMenu = forwardRef<StaggeredMenuHandle, StaggeredMenuProps>
                             target="_blank"
                             rel="noopener noreferrer"
                             className="sm-socials-link"
+                            aria-label={s.label}
+                            title={s.label}
                           >
-                            {s.label}
-                            <ArrowUpRight size={18} />
+                            {s.icon}
                           </a>
                         </li>
                       ))}

@@ -122,38 +122,6 @@ export default async function Page() {
         </div>
       </section>
 
-      <section id="about" className="section-wrap section-block about-grid">
-        <div>
-          <p className="eyebrow">A little context</p>
-          <h2>
-            Engineer by craft.
-            <br />
-            <em>Curious by default.</em>
-          </h2>
-        </div>
-        <div className="about-copy">
-          <p className="large-copy">
-            I&apos;m interested in the space where product thinking, systems design, and emerging
-            technology meet.
-          </p>
-          <p>
-            My work spans full-stack applications, cloud governance, infrastructure automation, and
-            AI-powered workflow orchestration — designing scalable systems with Python, FastAPI,
-            Next.js, React, Azure AI, OpenTofu/Terraform, LLMs, RAG, and multi-agent architectures,
-            with a strong background in RBAC, system design, and developer experience.
-          </p>
-          <p>
-            I&apos;m an advanced user of Claude Code and GitHub Copilot in enterprise settings —
-            Agent Mode, Edit Mode, Planning Mode, and approval-based AI-driven development workflows
-            for building, documenting, testing, and reviewing code — and I pick the right model for
-            the job based on reasoning complexity, speed, and context requirements.
-          </p>
-          <a className="text-link" href={`mailto:${contactInfo.email}`}>
-            Start a conversation <ArrowUpRight size={16} />
-          </a>
-        </div>
-      </section>
-
       <section id="toolkit" className="section-wrap section-block toolkit">
         <div className="section-heading">
           <div>
@@ -190,7 +158,7 @@ export default async function Page() {
           <>
             <GithubStatGrid stats={githubStats} />
             {githubStats.recentRepos.length > 0 && (
-              <RecentRepos repos={githubStats.recentRepos.slice(0, 3)} compact />
+              <RecentRepos repos={githubStats.recentRepos.slice(0, 3)} />
             )}
             <a className="text-link github-cta" href="/github">
               See the full dashboard <ArrowUpRight size={16} />
@@ -249,34 +217,34 @@ export default async function Page() {
             structured courses.
           </p>
         </div>
-        <div className="credentials-grid">
-          <div className="credential-card">
-            <p className="eyebrow">Achievements</p>
-            <ul className="credential-list">
-              {achievements.map((item) => (
-                <li key={item.title}>
-                  <span>{item.title}</span>
-                  <span className="credential-meta">
-                    {item.org} · {item.date}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="credential-card">
-            <p className="eyebrow">Certifications & courses</p>
-            <ul className="credential-list">
-              {certifications.map((item) => (
-                <li key={item.title}>
-                  <span>{item.title}</span>
-                  <span className="credential-meta">
-                    {item.issuer}
-                    {'date' in item && item.date ? ` · ${item.date}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="credential-card achievement-strip">
+          <p className="eyebrow">Achievements</p>
+          <ul className="achievement-list">
+            {achievements.map((item) => (
+              <li key={item.title}>
+                <span>{item.title}</span>
+                <span className="credential-meta">
+                  {item.org} · {item.date}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="credential-card">
+          <p className="eyebrow">Certifications & courses</p>
+          <ul className="certificate-grid">
+            {certifications.map((item) => (
+              <li key={item.title}>
+                <span>{item.title}</span>
+                <span className="credential-meta">
+                  {item.issuer} · {item.completed}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link className="text-link" href="/certifications">
+            See certificates <ArrowUpRight size={16} />
+          </Link>
         </div>
       </section>
 

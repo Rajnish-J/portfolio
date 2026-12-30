@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
 
 const SKIP = ['/journey'] // no background here
-const READING = ['/blog', '/projects'] // long text: fainter
+const READING = ['/blog', '/builds'] // long text: fainter
 const STRENGTH = 1
 const READING_STRENGTH = 0.5
 
@@ -92,7 +92,7 @@ export function Background() {
   const ref = useRef<HTMLCanvasElement>(null)
   const path = usePathname()
   const skip = under(path, SKIP)
-  const strength = under(path, READING) ? READING_STRENGTH : STRENGTH
+  const strength = under(path, READING) && path !== '/builds' ? READING_STRENGTH : STRENGTH
 
   useEffect(() => {
     if (skip || !ref.current) return

@@ -9,7 +9,7 @@ import { projects } from '@/lib/portfolio-data'
 export function generateStaticParams() {
   return projects.map((project) => ({ slug: project.slug }))
 }
-export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function BuildPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   const project = projects.find((item) => item.slug === slug)
   if (!project) notFound()
@@ -20,7 +20,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         <p className="eyebrow">
           {project.number} · {project.kind}
         </p>
-        <BackLink href="/work" label="Back to work" />
+        <BackLink href="/builds" label="Back to builds" />
         <h1>{project.title}</h1>
         <p className="article-lede">{project.summary}</p>
         <div className="project-detail-grid">
@@ -29,7 +29,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
             <p>{project.overview}</p>
             {'liveUrl' in project && project.liveUrl && (
               <a className="text-link" href={project.liveUrl} target="_blank" rel="noreferrer">
-                Visit project <ArrowUpRight size={15} />
+                Visit it live <ArrowUpRight size={15} />
               </a>
             )}
           </div>
@@ -51,8 +51,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         </div>
       </article>
       <SiteFooter>
-        <Link href="/work">
-          All work <ArrowUpRight size={15} />
+        <Link href="/builds">
+          All builds <ArrowUpRight size={15} />
         </Link>
       </SiteFooter>
     </main>

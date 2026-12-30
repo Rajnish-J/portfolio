@@ -219,8 +219,11 @@ function buildStreak(weeks: ContributionWeek[]): Streak {
     running = day.count > 0 ? running + 1 : 0
     longest = Math.max(longest, running)
   }
+  // the last day is today: nothing on it yet does not end the streak
+  let end = days.length - 1
+  if (days[end]?.count === 0) end -= 1
   let current = 0
-  for (let i = days.length - 1; i >= 0 && days[i].count > 0; i -= 1) current += 1
+  for (let i = end; i >= 0 && days[i].count > 0; i -= 1) current += 1
   return { current, longest }
 }
 

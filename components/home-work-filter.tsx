@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import type { Project } from '@/lib/portfolio-data'
 
@@ -19,18 +20,14 @@ export function HomeWorkFilter({ projects }: { projects: Project[] }) {
             className={filter === item ? 'active' : ''}
             onClick={() => setFilter(item)}
           >
-            {item === 'all'
-              ? 'All work'
-              : item === 'personal'
-                ? 'Personal Projects'
-                : 'Office Work'}
+            {item === 'all' ? 'All work' : item === 'personal' ? 'Personal Builds' : 'Office Work'}
           </button>
         ))}
       </div>
       <div className="home-work-scroll">
         <div className="project-list">
           {visible.map((project) => (
-            <a className="project-row" key={project.slug} href={`/projects/${project.slug}`}>
+            <a className="project-row" key={project.slug} href={`/builds/${project.slug}`}>
               <span className="project-number">{project.number}</span>
               <div className="project-main">
                 <p className="project-kind">{project.kind}</p>
@@ -51,6 +48,9 @@ export function HomeWorkFilter({ projects }: { projects: Project[] }) {
           ))}
         </div>
       </div>
+      <Link className="text-link home-work-more" href="/builds">
+        View all builds <ArrowUpRight size={16} />
+      </Link>
     </>
   )
 }

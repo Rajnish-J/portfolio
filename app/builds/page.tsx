@@ -7,16 +7,16 @@ import { projects } from '@/lib/portfolio-data'
 import { WorkFilter } from '@/components/work-filter'
 
 export const metadata = {
-  title: 'Selected Work — Rajnish J',
+  title: 'Builds — Rajnish J',
   description: 'Detailed case studies and contributions from Rajnish J.',
 }
 
-export default function WorkPage() {
+export default function BuildsPage() {
   return (
     <main>
       <SiteHeader />
       <section className="subpage-hero section-wrap">
-        <p className="eyebrow">Selected work / case studies</p>
+        <p className="eyebrow">Builds / case studies</p>
         <BackLink href="/" label="Back home" />
         <h1>
           Systems built for
@@ -25,7 +25,7 @@ export default function WorkPage() {
         </h1>
         <p className="subpage-lede">
           A closer look at the platforms I&apos;ve shipped at Synergech and the systems I&apos;ve
-          built on my own — office work and personal projects, side by side.
+          built on my own — office work and personal builds, side by side.
         </p>
       </section>
       <section className="section-wrap">

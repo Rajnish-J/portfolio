@@ -111,15 +111,15 @@ const milestones: Record<string, JourneyStep[]> = {
   associate: [
     {
       id: 'courses',
-      date: 'Mid 2026',
-      role: 'Five Anthropic Courses',
+      date: 'June 2026 — July 2026',
+      role: 'Four Anthropic Courses',
       company: 'Anthropic',
       summary:
-        'Claude Code in Action, Building with the Claude API, Introduction to Agent Skills, and two courses on the Model Context Protocol.',
+        'Claude Code in Action, Building with the Claude API, Introduction to Agent Skills, and Introduction to Model Context Protocol.',
       results: [
         { value: 'Code', label: 'Claude Code in Action' },
         { value: 'API', label: 'Building with the Claude API' },
-        { value: 'MCP', label: 'Introduction, then Advanced Topics' },
+        { value: 'MCP', label: 'Introduction to Model Context Protocol' },
         { value: 'Skills', label: 'Introduction to Agent Skills' },
       ],
       icon: BookOpen,
