@@ -3,6 +3,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { BackLink } from '@/components/back-link'
+import { ContributionInsights } from '@/components/contribution-insights'
 import { ContributionHeatmap } from '@/components/contribution-heatmap'
 import { LanguageBar } from '@/components/language-bar'
 import { GithubRepos } from '@/components/github-repos'
@@ -91,6 +92,7 @@ export default async function GithubPage() {
               </p>
             </header>
             <ContributionHeatmap weeks={stats.weeks} />
+            <ContributionInsights weeks={stats.weeks} />
             <dl className="gh-activity">
               {activity.map(([label, value]) => (
                 <div key={label}>

@@ -2341,6 +2341,7 @@ h2 em {
   flex: none;
 }
 .contribution-heatmap {
+  position: relative;
   display: flex;
   gap: 10px;
 }
@@ -2413,6 +2414,61 @@ h2 em {
 }
 .heatmap-cell:not([data-level='0']) {
   background: color-mix(in srgb, var(--green) var(--mix), var(--paper));
+}
+.heatmap-cell.is-shown {
+  outline: 2px solid var(--foreground);
+  outline-offset: -1px;
+}
+/* what one day holds, over that day */
+.heatmap-card {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  width: max-content;
+  max-width: 240px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.heatmap-card[hidden] {
+  display: none;
+}
+.heatmap-card strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.heatmap-card em {
+  font-style: normal;
+  opacity: 0.8;
+}
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 20px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.heatmap-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.heatmap-scale .heatmap-cell {
+  width: 12px;
+}
+.heatmap-scale .heatmap-cell:first-of-type {
+  margin-left: 4px;
+}
+.heatmap-scale .heatmap-cell:last-of-type {
+  margin-right: 4px;
 }
 .language-bar {
   display: flex;
@@ -2521,6 +2577,12 @@ h2 em {
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
+.gh-insights small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
 .gh-activity dd {
   font-size: 20px;
   letter-spacing: -0.03em;
@@ -2617,6 +2679,9 @@ h2 em {
   }
   .gh-board .gh-activity {
     grid-template-columns: repeat(3, 1fr);
+  }
+  .gh-board .gh-insights {
+    grid-template-columns: repeat(2, 1fr);
   }
   .gh-repos {
     grid-template-columns: minmax(0, 1fr);
