@@ -44,16 +44,20 @@ import { moodAt } from './moods'
 import { createPalace } from './palace'
 import { palettes, type Palette } from './palette'
 import {
+  BRIDGE_HALF,
   LANDMARKS,
+  X_BRIDGE,
   clamp01,
   damp,
   groundY,
   headingAt,
   mix,
+  pathZ,
   rnd,
   roadAt,
   roadPoint,
   smooth,
+  walkY,
 } from './path'
 import { createRelics } from './relics'
 import { createRidges } from './ridges'
@@ -72,6 +76,7 @@ const PRINTS = 90
 /* The reader's own zoom, on top of the route's shot: all the way in, he fills more of the picture;
    all the way out, the lens is up over the trees. `near` draws it in, `lift` raises it. */
 const CLOSE = { near: 0.35 },
+  NARROW = 4.3, // metres from him the lens may be when it is turned right round
   ABOVE = { near: -0.15, lift: 7 }
 
 export type JourneyWorld = Awaited<ReturnType<typeof createJourneyWorld>>
@@ -289,7 +294,8 @@ export async function createJourneyWorld(
     shownSky = ''
   const drift = { x: 0, y: 0 }
   let zoom = 0, // -1 is close, 0 the route's own shot, 1 high above
-    orbit = 0 // radians the reader has dragged the lens round the traveller
+    orbit = 0, // radians the reader has turned the lens round the traveller, as many times as they like
+    held = false // whether they have hold of it now
   const lens = { lift: 0, near: 0, orbit: 0 }
   const focus = new Vector3()
   /* Every change is made about the traveller, so he keeps his place in the picture. */
@@ -298,15 +304,31 @@ export async function createJourneyWorld(
     const room = mix(0.3, 1, smooth(12.6, 14.6, moment))
     lens.lift = damp(lens.lift, Math.max(0, zoom) * ABOVE.lift * room, 3, dt)
     lens.near = damp(lens.near, zoom > 0 ? zoom * ABOVE.near : -zoom * CLOSE.near, 3, dt)
-    lens.orbit = damp(lens.orbit, orbit, 4, dt)
+    // left alone it stays where it was put, until he walks on: then it comes round behind him again,
+    // the short way
+    if (!held) {
+      const home = Math.round(orbit / (Math.PI * 2)) * Math.PI * 2
+      orbit = damp(orbit, home, 1.6 * traveller.moving, dt)
+    }
+    lens.orbit = damp(lens.orbit, orbit, held ? 14 : 5, dt)
+    // the jungle is only kept clear on the side the route is seen from: anywhere else, closer in
+    const round = Math.abs(Math.atan2(Math.sin(lens.orbit), Math.cos(lens.orbit)))
+    const astray = smooth(0.6, 1.7, round)
     roadPoint(traveller.s, 0, focus)
     focus.y += 1.2
     const arm = camera.position.sub(focus)
     const before = Math.atan2(arm.y, Math.hypot(arm.x, arm.z))
     arm.y += lens.lift
-    arm.multiplyScalar(1 - lens.near).applyAxisAngle(up, lens.orbit)
-    // over the ground, wherever it has been swung to
-    const floor = groundY(focus.x + arm.x, focus.z + arm.z) + 0.7 - focus.y
+    arm.multiplyScalar(1 - lens.near)
+    arm.multiplyScalar(mix(1, Math.min(1, NARROW / arm.length()), astray))
+    arm.y += 0.9 * astray // and over the undergrowth
+    arm.applyAxisAngle(up, lens.orbit)
+    // over the ground, wherever it has been swung to, and over the bridge and its posts
+    const x = focus.x + arm.x,
+      z = focus.z + arm.z
+    const deck = Math.abs(x - X_BRIDGE) < BRIDGE_HALF + 2 ? walkY(x, pathZ(x)) + 1.6 : 0
+    const ground = groundY(x, z)
+    const floor = Math.max(ground + 0.7, deck ? mix(ground, deck, astray) : ground) - focus.y
     arm.y = Math.max(arm.y, floor)
     camera.rotation.x -= Math.atan2(arm.y, Math.hypot(arm.x, arm.z)) - before
     camera.rotation.y += lens.orbit
@@ -542,8 +564,11 @@ export async function createJourneyWorld(
     zoomBy(amount: number) {
       zoom = Math.max(-1, Math.min(1, zoom + amount))
     },
-    setOrbit(radians: number) {
-      orbit = radians
+    turnBy(radians: number) {
+      orbit += radians
+    },
+    hold(on: boolean) {
+      held = on
     },
     setPointer(x: number, y: number) {
       pointer = { x, y }

@@ -61,7 +61,7 @@ const RACING = 2.5 // story seconds a second: faster than this, and they would o
 const STOPS_AT = beats.map((b) => b.at + fadeIn(b) + 0.3)
 const TAP = 6 // pixels a press may stray and still be a tap, not a drag
 const PUSH = 50 // pixels of the wheel that count at once: a mouse sends a hundred, a trackpad a few
-const SWING = 0.7 // radians the lens can be dragged to either side
+const TURN = Math.PI * 2 // radians the lens goes round him for a drag right across the screen
 const CAMPS = Object.keys(checkpoints) as CampName[]
 const TAG = 88 // half the width of a camp's tag and a little over, in pixels: how near an edge it goes
 const STEPS_SHORT = 0.9 // and how far short of them the traveller is set down, to walk the last of it
@@ -276,16 +276,17 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
           stage.removeEventListener(type, gesture)
       })
 
-      // drag sideways to look around him; let go and the lens swings back
+      // drag sideways to look around him, all the way if wanted
       // and a press that goes nowhere touches what is under it
-      let from: { x: number; y: number; dragged: boolean } | null = null
+      let from: { x: number; y: number; last: number; dragged: boolean } | null = null
       const point = (e: PointerEvent) => {
         const box = canvas.getBoundingClientRect()
         return [e.clientX - box.left, e.clientY - box.top] as const
       }
       const grab = (e: PointerEvent) => {
         if (!e.isPrimary || e.button) return
-        from = { x: e.clientX, y: e.clientY, dragged: false }
+        from = { x: e.clientX, y: e.clientY, last: e.clientX, dragged: false }
+        w.hold(true)
         canvas.setPointerCapture(e.pointerId)
       }
       const swing = (e: PointerEvent) => {
@@ -296,13 +297,13 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         }
         if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > TAP) from.dragged = true
         if (!from.dragged) return
-        const turn = ((e.clientX - from.x) / canvas.clientWidth) * 2
-        w.setOrbit(-Math.max(-1, Math.min(1, turn)) * SWING)
+        w.turnBy(((from.last - e.clientX) / canvas.clientWidth) * TURN)
+        from.last = e.clientX
       }
       const release = (e: PointerEvent) => {
         if (from && !from.dragged && e.type === 'pointerup') w.touch(...point(e))
         from = null
-        w.setOrbit(0)
+        w.hold(false)
       }
       canvas.addEventListener('pointerdown', grab)
       canvas.addEventListener('pointermove', swing)

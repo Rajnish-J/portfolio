@@ -3784,13 +3784,17 @@ html:has(.j3d-page) {
 }
 .j3d-gear {
   position: absolute;
-  bottom: calc(100% - 100dvh + 24px);
-  left: 16px;
+  top: calc(var(--scale-foot) + 8px); /* under the scale, beside the first plank of a board */
+  right: 16px;
   z-index: 3;
+  visibility: hidden; /* until the site's header is out of the way, as the scale is */
+}
+.j3d-stage:has(.j3d-scale[data-hung='true']) .j3d-gear {
+  visibility: visible;
 }
 .j3d-controls {
   position: fixed;
-  inset: auto auto 78px 16px;
+  inset: calc(var(--scale-foot) + 60px) 16px auto auto;
   width: 236px;
   margin: 0;
   padding: 14px 16px 16px;
@@ -3810,7 +3814,7 @@ html:has(.j3d-page) {
 @keyframes j3d-unfold {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(-10px);
   }
 }
 .j3d-controls h2 {
@@ -3851,7 +3855,7 @@ html:has(.j3d-page) {
 .j3d-award {
   position: absolute;
   bottom: calc(100% - 100dvh + 24px);
-  left: 58%; /* between the chapter's sign and the way to today */
+  left: max(50%, 540px); /* clear of the chapter's sign */
   z-index: 3;
   transform: translateX(-50%);
   pointer-events: none;
@@ -4350,7 +4354,7 @@ html:has(.j3d-page) {
 .j3d-chapter {
   position: absolute;
   bottom: 22px;
-  left: max(72px, 4.4vw); /* beside the gear */
+  left: clamp(16px, 4.4vw, 88px);
   margin: 0;
   padding: 9px 22px 11px;
   border: 0 solid transparent;
@@ -4455,16 +4459,17 @@ html:has(.j3d-page) {
     right: 24px;
     bottom: calc(100% - 100dvh + 80px); /* clear of the arrow under it, which keeps above the bar */
   }
-  .j3d-gear {
-    left: 12px;
-  }
+  .j3d-gear,
   .j3d-controls {
-    left: 12px;
+    right: 10px;
   }
-  /* between the gear and the arrow, where the chapter's sign makes way for it */
+  .j3d-gear {
+    top: calc(var(--scale-foot) + 2px);
+  }
+  /* beside the arrow, where the chapter's sign makes way for it */
   .j3d-award {
-    left: 64px;
-    max-width: calc(100% - 136px);
+    left: 12px;
+    max-width: calc(100% - 84px);
     transform: none;
   }
   .j3d-award p {
@@ -4513,8 +4518,6 @@ html:has(.j3d-page) {
   }
   .j3d-chapter {
     bottom: 28px;
-    left: 62px;
-    max-width: calc(100% - 134px); /* short of the arrow */
     padding: 8px 16px 10px;
     font-size: 10.5px;
     letter-spacing: 0.04em;
