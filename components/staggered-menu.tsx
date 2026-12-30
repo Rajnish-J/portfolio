@@ -26,7 +26,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
-import { ArrowUpRight, X } from 'lucide-react'
+import { X } from 'lucide-react'
 
 export interface StaggeredMenuItem {
   label: string
@@ -38,8 +38,10 @@ export interface StaggeredMenuItem {
 }
 
 export interface StaggeredMenuSocialItem {
+  /** Read out and shown on hover; only the icon is drawn. */
   label: string
   link: string
+  icon: React.ReactNode
 }
 
 export interface StaggeredMenuHandle {
@@ -397,9 +399,10 @@ export const StaggeredMenu = forwardRef<StaggeredMenuHandle, StaggeredMenuProps>
                             target="_blank"
                             rel="noopener noreferrer"
                             className="sm-socials-link"
+                            aria-label={s.label}
+                            title={s.label}
                           >
-                            {s.label}
-                            <ArrowUpRight size={18} />
+                            {s.icon}
                           </a>
                         </li>
                       ))}

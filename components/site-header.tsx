@@ -6,11 +6,15 @@ import { usePathname } from 'next/navigation'
 import { ArrowUpRight, Mail } from 'lucide-react'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { contactInfo } from '@/lib/portfolio-data'
-import { socialLinks } from '@/components/portfolio-enhancements'
+import { SocialMark, socialLinks } from '@/components/portfolio-enhancements'
 import { allLinks, MainNav, routeLabel } from '@/components/main-nav'
 import { StaggeredMenu, type StaggeredMenuHandle } from '@/components/staggered-menu'
 
-const menuSocialItems = socialLinks.map(([label, href]) => ({ label, link: href }))
+const menuSocialItems = socialLinks.map(([label, href]) => ({
+  label,
+  link: href,
+  icon: <SocialMark name={label} size={20} />,
+}))
 
 export function SiteHeader({ variant = 'subpage' }: { variant?: 'home' | 'subpage' }) {
   const pathname = usePathname()

@@ -438,7 +438,7 @@ a {
 .sm-socials {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 4px;
 }
 .sm-socials-title {
   margin: 0;
@@ -448,25 +448,20 @@ a {
   color: var(--muted);
 }
 .sm-socials-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: flex;
-  flex-direction: column;
-}
-.sm-socials-item {
-  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+  gap: 4px;
+  /* the first icon lines up with the text above it; the rest of its square is only for the thumb */
+  margin: 0 0 0 -13px;
+  padding: 0;
+  list-style: none;
 }
 .sm-socials-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 0;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
   color: var(--foreground);
-  text-decoration: none;
   transition: color 0.2s;
 }
 .sm-socials-link:hover,
