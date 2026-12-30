@@ -60,9 +60,9 @@ export const beats: Beat[] = [
   {
     at: 0.7,
     out: 4.5,
-    sign: 'New journey begins',
+    sign: 'The quest begins',
     eyebrow: `${beginning.date} — ${foundation.date} · ${beginning.company}`,
-    title: ['The first step.'],
+    title: ['The first step', 'into the jungle.'],
     body: `${beginning.summary} ${foundation.summary}`,
     ids: ['beginning', 'foundation'],
   },
@@ -70,43 +70,43 @@ export const beats: Beat[] = [
   {
     at: 5.4,
     out: 8.5,
-    sign: 'New skill unlocked',
+    sign: 'First rune learned',
     ...facts('higher-secondary'),
-    title: ['Learning to find', 'my way.'],
+    title: ['Learning to read', 'the jungle trails.'],
   },
 
   {
     at: 9.7,
     out: 13.4,
-    sign: 'New land discovered',
+    sign: 'Lost land discovered',
     ...facts('engineering'),
     side: 'right',
-    title: ['A new world opens.'],
+    title: ['The great gateway', 'opens.'],
   },
 
   {
     at: 14.5,
     out: 17.6,
-    sign: 'New item built',
+    sign: 'First relic forged',
     ...facts('innovation'),
-    title: ['The real adventure', 'begins.'],
+    title: ['The true expedition', 'begins.'],
   },
 
   {
     at: 18.7,
     out: 22.5,
-    sign: 'Obstacle ahead',
+    sign: 'Trial of the rope bridge',
     ...facts('skills'),
     fade: true,
-    title: ['Every obstacle became', 'another lesson.'],
+    title: ['Every trap in the path', 'taught another lesson.'],
   },
 
   {
     at: 23.5,
     out: 26.6,
-    sign: 'Achievement earned',
+    sign: 'Trial passed',
     ...facts('graduate'),
-    title: ['I found my direction.'],
+    title: ['The compass', 'found its north.'],
   },
 
   /* Chapter-one coda — poetry only. The camera holds from T=27.4 to 36 (cameraX drifts just
@@ -114,8 +114,8 @@ export const beats: Beat[] = [
   {
     at: 27.9,
     out: 29.7,
-    sign: 'Checkpoint reached',
-    title: ['Closer than before.', 'Still not there.'],
+    sign: 'Summit sighted',
+    title: ['The temple draws near.', 'Its gate is still ahead.'],
     align: 'center',
     fade: true,
     size: 100,
@@ -123,8 +123,8 @@ export const beats: Beat[] = [
   {
     at: 30.7,
     out: 31.9,
-    sign: 'Secret found',
-    title: ['And that\u2019s the point.'],
+    sign: 'Hidden inscription',
+    title: ['The journey is the treasure.'],
     align: 'center',
     italic: true,
     size: 76,
@@ -135,9 +135,9 @@ export const beats: Beat[] = [
   {
     at: 36.9,
     out: 40.1,
-    sign: 'New quest accepted',
+    sign: 'A new quest accepted',
     ...job('intern'),
-    title: ['The path did not end.'],
+    title: ['Beyond the ridge,', 'the trail goes on.'],
   },
 
   {
@@ -145,53 +145,53 @@ export const beats: Beat[] = [
     out: 45.6,
     sign: 'Level up',
     ...job('on-job'),
-    title: ['Higher ground,', 'the same restless feet.'],
+    title: ['Higher ground,', 'the same restless soul.'],
   },
 
   {
     at: 46.6,
     out: 51.4,
-    sign: 'Mission complete',
+    sign: 'Quest complete',
     ...job('trainee'),
     fade: true,
-    title: ['The castle is real now —', 'and still a long way up.'],
+    title: ['The lost palace is real —', 'and still a long climb.'],
   },
 
   {
     at: 52.7,
     out: 55.9,
-    sign: 'Star collected',
+    sign: 'Sacred star claimed',
     ...milestone('award', 'star'),
   },
 
   {
     at: 57.1,
     out: 61.9,
-    sign: 'Current quest',
+    sign: 'The quest of today',
     ...job('associate'),
     here: true,
     size: 88,
-    title: ['Every ridge he crests', 'shows him one more.'],
+    title: ['Every ridge he crosses', 'reveals one more.'],
   },
 
   {
     at: 63.1,
     out: 66.5,
-    sign: 'New skills unlocked',
+    sign: 'Ancient scrolls mastered',
     ...milestone('courses', 'book'),
   },
 
   {
     at: 67.7,
     out: 71.1,
-    sign: 'New allies met',
+    sign: 'Allies of the summit',
     ...milestone('summit', 'banner'),
   },
 
   {
     at: 72.3,
     out: 75.2,
-    sign: 'Rare badge earned',
+    sign: 'Legendary seal earned',
     ...milestone('azure', 'badge'),
     size: 80,
   },
@@ -199,28 +199,28 @@ export const beats: Beat[] = [
   {
     at: 76.4,
     out: 78,
-    sign: 'Next level',
+    sign: 'The unmapped realm',
     ...facts('future'),
     italic: true,
     size: 78,
-    title: ['So he keeps climbing.'],
+    title: ['So the explorer', 'keeps climbing.'],
   },
 ]
 
 /* The white card between the two chapters — kept verbatim from the design. */
 export const continuesCard = {
-  sign: 'Choose your path',
-  title: 'The journey continues.',
-  lede: 'Still building, still learning, still moving toward the life I imagine.',
+  sign: 'Three paths at the shrine',
+  title: 'The expedition continues.',
+  lede: 'I am still building, still learning, and still walking toward the life I imagine.',
   items: [
-    ['Build', 'Creating meaningful software and products.'],
-    ['Learn', 'Growing deeper in engineering, AI and systems.'],
-    ['Become', 'Independence, stability, a life I\u2019m proud of.'],
+    ['Build', 'Forge meaningful software and products.'],
+    ['Learn', 'Study the deeper lore of engineering, AI and systems.'],
+    ['Become', 'Win independence, stability and a life I\u2019m proud of.'],
   ] as [string, string][],
 }
 
 /* Marks the job he is in now. Later milestones follow it, so it cannot say "you are here". */
 export const hereLabel = 'Current role'
-export const invitation = 'Scroll to walk the road'
-export const chapterOneLabel = 'Chapter one · still being written'
-export const chapterTwoLabel = 'Chapter two · the road ahead'
+export const invitation = 'Scroll to walk the jungle trail'
+export const chapterOneLabel = 'Chapter one · the first expedition'
+export const chapterTwoLabel = 'Chapter two · the lost palace'

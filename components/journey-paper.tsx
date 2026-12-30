@@ -80,7 +80,7 @@ export function JourneyPaper({
           {/* where there is a trail, it has told all this already */}
           {!trail.length && about.details && (
             <section>
-              <h3>What I worked on</h3>
+              <h3>Deeds of this quest</h3>
               <ul>
                 {about.details.map((detail) => (
                   <li key={detail}>{detail}</li>
@@ -90,7 +90,7 @@ export function JourneyPaper({
           )}
           {about.results && (
             <section>
-              <h3>What came of it</h3>
+              <h3>Treasures won</h3>
               <dl>
                 {about.results.map(({ value, label }) => (
                   <div key={label}>

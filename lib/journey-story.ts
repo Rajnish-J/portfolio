@@ -36,7 +36,8 @@ const earlyJourney: JourneyStep[] = [
     date: '2002',
     role: 'The Beginning',
     company: 'Chennai, Tamil Nadu',
-    summary: 'Born in Chennai, Tamil Nadu. The journey of curiosity and learning begins.',
+    summary:
+      'Born in Chennai, Tamil Nadu, where an explorer\u2019s journey of curiosity and learning begins.',
     icon: MapPin,
   },
   {
@@ -45,7 +46,7 @@ const earlyJourney: JourneyStep[] = [
     role: 'Foundation Years',
     company: 'SSLC · 86.6%',
     summary:
-      'Completed SSLC with 86.6%. Strong academic foundation and a growing interest in technology.',
+      'I completed SSLC with 86.6%, laying a strong academic foundation as my interest in technology grew.',
     icon: GraduationCap,
   },
   {
@@ -53,7 +54,7 @@ const earlyJourney: JourneyStep[] = [
     date: '2020',
     role: 'Higher Secondary',
     company: 'Science stream',
-    summary: 'Computer Science sparked a passion for programming.',
+    summary: 'Computer Science was the first torch: it lit a passion for programming.',
     icon: Code2,
   },
   {
@@ -61,7 +62,7 @@ const earlyJourney: JourneyStep[] = [
     date: '2020 — 2024',
     role: 'Engineering Journey',
     company: 'Panimalar Engineering College',
-    summary: 'B.E. in ECE. Discovered a love for software development.',
+    summary: 'Through the gates of a B.E. in ECE, I discovered a love for software development.',
     icon: BrainCircuit,
   },
   {
@@ -69,7 +70,7 @@ const earlyJourney: JourneyStep[] = [
     date: '2022',
     role: 'First Innovation',
     company: 'M.A.I.D · Arduino',
-    summary: 'Created a cleaning robot — the first taste of bringing ideas to life.',
+    summary: 'I forged a cleaning robot, my first taste of bringing ideas to life.',
     icon: Bot,
   },
   {
@@ -77,7 +78,7 @@ const earlyJourney: JourneyStep[] = [
     date: '2023',
     role: 'Skill Development',
     company: 'Projects and practice',
-    summary: 'Mastered languages and frameworks through practical projects.',
+    summary: 'I mastered languages and frameworks by braving practical projects.',
     icon: Sparkles,
   },
   {
@@ -85,7 +86,7 @@ const earlyJourney: JourneyStep[] = [
     date: '2024',
     role: 'Professional Ready',
     company: 'Graduated · 8.78 CGPA',
-    summary: 'Ready to contribute to innovative software solutions.',
+    summary: 'With the trials passed, I was ready to contribute to innovative software solutions.',
     details: [
       'Completed a B.E. in ECE at Panimalar Engineering College, 2020 to 2024, with 8.78 CGPA.',
       'Created M.A.I.D, a cleaning robot built on Arduino, in 2022.',
@@ -103,7 +104,7 @@ const milestones: Record<string, JourneyStep[]> = {
       date: '2025',
       role: 'Emerging Star Award',
       company: 'Synergech Technologies',
-      summary: 'Recognised in my first year as a full-time engineer.',
+      summary: 'The guild honoured me in my first year as a full-time engineer.',
       icon: Award,
     },
   ],
@@ -128,7 +129,8 @@ const milestones: Record<string, JourneyStep[]> = {
       date: 'August 2026',
       role: 'Cloud Native Summit Kerala',
       company: 'Kochi',
-      summary: 'Represented Synergech, a Silver Sponsor, at a summit of around 800 attendees.',
+      summary:
+        'I carried the banner of Synergech, a Silver Sponsor, at a summit of around 800 attendees.',
       icon: Users,
     },
     {
@@ -137,7 +139,7 @@ const milestones: Record<string, JourneyStep[]> = {
       role: 'Azure AI Apps and Agents Developer Associate',
       short: 'Azure AI-103 Certified',
       company: 'Microsoft Certified · AI-103',
-      summary: 'Agents, RAG and multi-agent workflows on Azure AI Foundry.',
+      summary: 'A seal of mastery in Agents, RAG and multi-agent workflows on Azure AI Foundry.',
       icon: BadgeCheck,
     },
   ],
@@ -164,7 +166,7 @@ export const journeyStory: JourneyStep[] = [
     date: 'Future',
     role: 'The Road Ahead',
     company: 'Still building. Still learning.',
-    summary: 'Today’s destination becomes tomorrow’s starting point.',
+    summary: 'Today\u2019s temple becomes tomorrow\u2019s trailhead.',
     icon: Castle,
   },
 ]
