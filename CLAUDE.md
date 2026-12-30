@@ -41,6 +41,8 @@ No theme provider or context. [components/theme-bootstrap.tsx](components/theme-
 
 Caveat: the homepage timeline reads `journey` from there, but `/journey` tells the same career in its own words: [lib/journey-beats.ts](lib/journey-beats.ts) (the scroll scenes) and [lib/journey-story.ts](lib/journey-story.ts) (the plain timeline shown for reduced motion). Update all three when changing career facts. The papers at the campfires need nothing: [lib/journey-checkpoints.ts](lib/journey-checkpoints.ts) builds them from `journey-story.ts`. Awards, courses and certificates on the journey are the `milestones` in `journey-story.ts`; the homepage lists its own `achievements` and `certifications`.
 
+Certificates live in `certifications` in the same file. `/certifications` shows each one standing up as it is scrolled ([components/certificate-showcase.tsx](components/certificate-showcase.tsx)); to replace a drawn placeholder with a photo, put the file in `public/certificates/` and set the entry's `image`.
+
 ## Contact form
 
 [components/contact-form.tsx](components/contact-form.tsx) POSTs JSON to [app/api/contact/route.ts](app/api/contact/route.ts), which validates server-side and sends via Resend. Requires `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in the environment (put them in `.env.local`, gitignored); without them the route returns 503 and the form shows its error state. The recipient address is hardcoded in the route.

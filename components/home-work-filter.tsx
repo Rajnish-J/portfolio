@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import type { Project } from '@/lib/portfolio-data'
 
@@ -51,6 +52,9 @@ export function HomeWorkFilter({ projects }: { projects: Project[] }) {
           ))}
         </div>
       </div>
+      <Link className="text-link home-work-more" href="/work">
+        View all work <ArrowUpRight size={16} />
+      </Link>
     </>
   )
 }

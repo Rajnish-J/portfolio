@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { IconType } from 'react-icons'
 import { contactInfo } from '@/lib/portfolio-data'
+import SkillDots from '@/components/skill-dots'
 import {
   SiClaude,
   SiDocker,
@@ -139,16 +140,6 @@ export function TypewriterHeadline() {
 
 const TIERS = { 3: 'core', 2: 'working', 1: 'familiar' } as const
 
-function TierDots({ tier }: { tier: 1 | 2 | 3 }) {
-  return (
-    <span className="tool-dots" aria-hidden="true">
-      {[1, 2, 3].map((dot) => (
-        <i key={dot} className={dot <= tier ? 'is-filled' : ''} />
-      ))}
-    </span>
-  )
-}
-
 function SkillBadge({ icon }: { icon: IconType | string }) {
   if (typeof icon === 'string') return <span className="tool-badge">{icon}</span>
   const Icon = icon
@@ -254,7 +245,7 @@ export function Toolkit() {
       <div className="toolkit-legend">
         {([3, 2, 1] as const).map((tier) => (
           <span key={tier}>
-            <TierDots tier={tier} /> {TIERS[tier]}
+            <SkillDots level={tier} /> {TIERS[tier]}
           </span>
         ))}
       </div>
@@ -274,7 +265,7 @@ export function Toolkit() {
                 <span key={item} title={`${item} — ${TIERS[tier]}`}>
                   <SkillBadge icon={icon} />
                   <span className="tool-name">{item}</span>
-                  <TierDots tier={tier} />
+                  <SkillDots level={tier} />
                 </span>
               ))}
             </div>

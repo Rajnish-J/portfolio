@@ -767,8 +767,7 @@ h2 em {
   align-items: end;
   margin-bottom: 74px;
 }
-.section-heading + .section-heading,
-.activity-grid + .section-heading {
+.section-heading + .section-heading {
   margin-top: 72px;
 }
 .section-heading h2,
@@ -800,6 +799,9 @@ h2 em {
   padding: 8px 24px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+}
+.home-work-more {
+  display: none;
 }
 .project-list {
   border-top: 1px solid var(--line);
@@ -954,7 +956,7 @@ h2 em {
   display: grid;
   grid-template-columns: 250px 1fr;
   gap: 40px;
-  padding: 25px 0;
+  padding: 25px 24px;
   border-bottom: 1px solid var(--line);
 }
 .timeline-row > span {
@@ -982,11 +984,6 @@ h2 em {
 .timeline-row:first-child > span {
   color: var(--green);
 }
-.credentials-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-}
 .credential-card {
   padding: 32px;
   border-radius: 20px;
@@ -995,23 +992,45 @@ h2 em {
 .credential-card > .eyebrow {
   margin-bottom: 18px;
 }
-.credential-list {
+.achievement-strip {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 40px;
+  margin-bottom: 18px;
+}
+.achievement-strip > .eyebrow {
+  margin: 0;
+}
+.achievement-list,
+.certificate-grid {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.credential-list li {
+.achievement-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 40px;
+}
+.achievement-list li,
+.certificate-grid li {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
 }
-.credential-list li:first-child {
-  border-top: none;
-  padding-top: 0;
+.certificate-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.certificate-grid li {
+  justify-content: space-between;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
 }
 .credential-meta {
   color: var(--muted);
@@ -1147,14 +1166,17 @@ h2 em {
   .section-heading,
   .about-grid,
   .status-grid,
-  .contact-columns,
-  .credentials-grid {
+  .contact-columns {
     grid-template-columns: 1fr;
     display: grid;
     gap: 40px;
   }
   .credential-card {
     padding: 24px;
+  }
+  .certificate-grid {
+    grid-template-columns: 1fr;
+    grid-auto-rows: auto;
   }
   .section-heading {
     margin-bottom: 45px;
@@ -1176,6 +1198,7 @@ h2 em {
   .timeline-row {
     grid-template-columns: 1fr;
     gap: 8px;
+    padding: 22px 16px;
   }
   .footer {
     padding-left: 20px;
@@ -2161,33 +2184,9 @@ h2 em {
 .tool-name {
   white-space: nowrap;
 }
-.tool-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 3.5px;
-  margin-left: 2px;
-}
-.tool-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: transparent;
-  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
-  opacity: 0.55;
-}
-.tool-dots i.is-filled {
-  background: var(--green);
-  border-color: var(--green);
-  opacity: 1;
-}
 .github-stat-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 1fr;
-  gap: 18px;
-}
-.activity-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
   gap: 18px;
 }
 .github-cta {
@@ -2235,34 +2234,45 @@ h2 em {
 }
 .contribution-heatmap {
   display: flex;
-  gap: 14px;
+  gap: 10px;
+}
+.heatmap-labels,
+.heatmap-body {
+  display: grid;
+  grid-template-rows: 16px repeat(7, 1fr);
+  gap: 3px;
 }
 .heatmap-labels {
-  display: grid;
-  grid-template-rows: repeat(7, 1fr);
-  gap: 3px;
-  font: 11px var(--font-mono);
+  flex: none;
+  align-items: center;
+}
+.heatmap-labels,
+.heatmap-month {
   color: var(--muted);
-  text-transform: uppercase;
+  font: 10px/1 var(--font-mono);
 }
-.heatmap-labels span:nth-child(even) {
-  visibility: hidden;
+.heatmap-month {
+  grid-row: 1;
+  /* wider than its one column, without widening it */
+  width: 0;
+  white-space: nowrap;
 }
-.heatmap-grid {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min-content;
-  gap: 3px;
+/* Written right to left so that where it has to scroll it opens on the latest week. */
+.heatmap-scroll {
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
+  direction: rtl;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
-.heatmap-week {
-  display: grid;
-  grid-template-rows: repeat(7, 1fr);
-  gap: 3px;
+.heatmap-body {
+  direction: ltr;
+  width: max-content;
+  min-width: 100%;
 }
 .heatmap-cell {
-  width: 11px;
-  height: 11px;
+  aspect-ratio: 1;
   border-radius: 3px;
   background: var(--line);
 }
@@ -2300,42 +2310,306 @@ h2 em {
   gap: 8px;
   font-size: 14px;
 }
-.repo-list {
-  display: flex;
-  flex-direction: column;
+/* /github: everything on one board of cards */
+.gh-hero {
+  padding-bottom: 44px;
 }
-.repo-list-item {
+.gh-hero h1 {
+  font-size: clamp(46px, 6vw, 84px);
+}
+.gh-board {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 20px;
-  padding: 22px 0;
-  border-top: 1px solid var(--line);
-  color: var(--foreground);
+  gap: 18px;
+  padding-bottom: 90px;
 }
-.repo-list-item:last-child {
-  border-bottom: 1px solid var(--line);
+.gh-board dl,
+.gh-board dd {
+  margin: 0;
 }
-.repo-list-item h3 {
-  margin: 0 0 6px;
-  font-size: 19px;
+.gh-strip {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+.gh-strip > div {
+  padding: 20px 24px;
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.gh-strip > .is-accent {
+  background: color-mix(in srgb, var(--green) 18%, transparent);
+}
+.gh-board dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gh-strip dd {
+  font-size: 34px;
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+}
+.gh-strip small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.gh-card {
+  min-width: 0;
+  padding: 24px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.gh-card > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  margin-bottom: 20px;
+}
+.gh-card h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
   letter-spacing: -0.03em;
 }
-.repo-list-item p {
+.gh-card header p {
   margin: 0;
   color: var(--muted);
+  font-size: 13px;
 }
-.repo-list-meta {
+.gh-board .gh-activity {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.gh-activity dd {
+  font-size: 20px;
+  letter-spacing: -0.03em;
+}
+.gh-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.gh-columns > :only-child {
+  grid-column: 1 / -1;
+}
+.gh-repos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gh-repos a {
+  display: block;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.gh-repos li:last-child a {
+  padding-bottom: 0;
+}
+.gh-repos h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.gh-repos a:hover h3 {
+  color: var(--green);
+}
+.gh-repos p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.gh-repo-meta {
   display: flex;
-  align-items: center;
-  gap: 20px;
-  flex: none;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
 }
-.repo-star-count {
+.gh-repo-meta > span {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+@media (max-width: 800px) {
+  .gh-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gh-strip > div {
+    padding: 16px;
+  }
+  .gh-strip > :first-child {
+    grid-column: 1 / -1;
+  }
+  .gh-strip dd {
+    font-size: 28px;
+  }
+  .gh-card {
+    padding: 18px;
+    border-radius: 16px;
+  }
+  .gh-board .gh-activity {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .gh-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* /certifications: each certificate lies back over its headline, then stands up as it is scrolled */
+.certificate-scene {
+  height: 190vh;
+  height: 190svh;
+}
+.certificate-pin {
+  position: sticky;
+  top: 0;
+  display: grid;
+  align-content: center;
+  height: 100vh;
+  height: 100svh;
+}
+.certificate-pin > * {
+  grid-area: 1 / 1;
+}
+.certificate-headline {
+  align-self: center;
+  margin: 0;
+  color: var(--green);
+  font-family: var(--font-certificate), serif;
+  font-size: clamp(56px, 15vw, 200px);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  transform: translateY(-55%);
+}
+.certificate-stage {
+  position: relative;
+  /* as wide as fits, and never taller than the screen */
+  width: min(100%, 960px, calc((100svh - 170px) * 1.414));
+  margin: 0 auto;
+  perspective: 1100px;
+}
+.certificate-card {
+  transform-origin: 50% 100%;
+  will-change: transform;
+  box-shadow: 0 30px 70px -30px rgb(0 0 0 / 45%);
+}
+.certificate-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.certificate-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  aspect-ratio: 1.414;
+  padding: 8%;
+  border: clamp(10px, 2.4vw, 26px) solid #2f5339;
+  outline: 1px solid rgb(47 83 57 / 45%);
+  outline-offset: calc(-1 * clamp(18px, 3.6vw, 42px));
+  background: #fbfaf5;
+  color: #20211d;
+  text-align: center;
+}
+.certificate-placeholder strong {
+  max-width: 24ch;
+  font-size: clamp(17px, 3.2vw, 36px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.certificate-placeholder span {
+  color: #5c5f55;
+  font-size: clamp(11px, 1.4vw, 15px);
+}
+.certificate-placeholder .certificate-issuer {
+  color: #2f5339;
+  font-weight: 600;
+}
+.certificate-caption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 18px;
   color: var(--muted);
+  font-size: 13px;
+}
+.certificate-caption button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: -10px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.certificate-dialog {
+  width: min(94vw, calc(92vh * 1.414), 1400px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.certificate-dialog::backdrop {
+  background: rgb(20 21 18 / 78%);
+}
+.certificate-dialog > button {
+  position: absolute;
+  top: -14px;
+  right: -8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: #fbfaf5;
+  color: #20211d;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .certificate-scene,
+  .certificate-pin {
+    position: static;
+    display: block;
+    height: auto;
+  }
+  .certificate-pin {
+    padding-bottom: 90px;
+  }
+  .certificate-headline {
+    margin-bottom: 24px;
+    transform: none;
+  }
+  .certificate-card {
+    transform: none !important;
+  }
+  .certificate-caption {
+    opacity: 1 !important;
+  }
 }
 .recent-repo-list {
   display: flex;
@@ -2383,67 +2657,6 @@ h2 em {
   color: var(--muted);
   white-space: nowrap;
 }
-.data-table-wrap {
-  overflow-x: auto;
-}
-.language-legend + .data-table-wrap {
-  margin-top: 28px;
-}
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 560px;
-}
-.data-table th,
-.data-table td {
-  padding: 16px 12px;
-  border-bottom: 1px solid var(--line);
-  text-align: left;
-}
-.data-table th:first-child,
-.data-table td:first-child {
-  padding-left: 0;
-}
-.data-table th:last-child,
-.data-table td:last-child {
-  padding-right: 0;
-}
-.data-table thead th {
-  padding-bottom: 12px;
-  color: var(--muted);
-  font: 11px var(--font-mono);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-.data-table tbody tr {
-  transition:
-    background 0.25s,
-    padding 0.25s;
-}
-.data-table tbody tr:hover {
-  background: color-mix(in srgb, var(--paper) 65%, transparent);
-}
-.data-table tbody tr:hover td:first-child {
-  padding-left: 12px;
-}
-.data-table tbody tr:hover td:last-child {
-  padding-right: 12px;
-}
-.data-table-title {
-  display: block;
-  margin: 0 0 4px;
-  color: var(--foreground);
-  font-size: 16px;
-  letter-spacing: -0.02em;
-}
-.data-table-desc {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.streak-caption,
 .profile-caption {
   color: var(--muted);
   font: 13px var(--font-mono);
@@ -2722,9 +2935,38 @@ h2 em {
   .project-impact {
     align-self: flex-start;
   }
+  /* no inner scroll box on phones: it trapped the swipe meant for the page */
   .home-work-scroll {
-    max-height: 560px;
-    padding: 8px 16px;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+    padding: 0 16px;
+  }
+  .home-work-scroll .project-row:nth-child(n + 4),
+  .home-work-scroll .tag-list,
+  .home-work-scroll .project-impact {
+    display: none;
+  }
+  .home-work-scroll .project-row:nth-child(3),
+  .home-work-scroll .project-row:last-child {
+    border-bottom: 0;
+  }
+  .home-work-scroll .project-list {
+    border-top: 0;
+  }
+  .home-work-scroll .project-main h3 {
+    font-size: 21px;
+  }
+  .home-work-scroll .project-main > p:not(.project-kind) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 8px 0 0;
+  }
+  .home-work-more {
+    display: inline-flex;
+    margin-top: 22px;
   }
   .status-grid {
     display: flex;
@@ -2785,18 +3027,6 @@ h2 em {
   .github-stat-value {
     font-size: 32px;
   }
-  .heatmap-cell {
-    width: 9px;
-    height: 9px;
-  }
-  .repo-list-item {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 20px 0;
-  }
-  .repo-list-meta {
-    gap: 16px;
-  }
   .recent-repo-item {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -2804,9 +3034,6 @@ h2 em {
   }
   .recent-repo-meta {
     gap: 16px;
-  }
-  .activity-grid {
-    grid-template-columns: repeat(3, 1fr);
   }
   .tool-badge {
     width: 19px;
@@ -4683,13 +4910,6 @@ html:has(.j3d-page) {
   }
   .github-stat-grid {
     grid-template-columns: 1fr;
-  }
-  .activity-grid {
-    grid-template-columns: 1fr;
-  }
-  .heatmap-cell {
-    width: 8px;
-    height: 8px;
   }
 }
 

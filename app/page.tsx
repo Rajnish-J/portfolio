@@ -190,7 +190,7 @@ export default async function Page() {
           <>
             <GithubStatGrid stats={githubStats} />
             {githubStats.recentRepos.length > 0 && (
-              <RecentRepos repos={githubStats.recentRepos.slice(0, 3)} compact />
+              <RecentRepos repos={githubStats.recentRepos.slice(0, 3)} />
             )}
             <a className="text-link github-cta" href="/github">
               See the full dashboard <ArrowUpRight size={16} />
@@ -249,34 +249,35 @@ export default async function Page() {
             structured courses.
           </p>
         </div>
-        <div className="credentials-grid">
-          <div className="credential-card">
-            <p className="eyebrow">Achievements</p>
-            <ul className="credential-list">
-              {achievements.map((item) => (
-                <li key={item.title}>
-                  <span>{item.title}</span>
-                  <span className="credential-meta">
-                    {item.org} · {item.date}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="credential-card">
-            <p className="eyebrow">Certifications & courses</p>
-            <ul className="credential-list">
-              {certifications.map((item) => (
-                <li key={item.title}>
-                  <span>{item.title}</span>
-                  <span className="credential-meta">
-                    {item.issuer}
-                    {'date' in item && item.date ? ` · ${item.date}` : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="credential-card achievement-strip">
+          <p className="eyebrow">Achievements</p>
+          <ul className="achievement-list">
+            {achievements.map((item) => (
+              <li key={item.title}>
+                <span>{item.title}</span>
+                <span className="credential-meta">
+                  {item.org} · {item.date}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="credential-card">
+          <p className="eyebrow">Certifications & courses</p>
+          <ul className="certificate-grid">
+            {certifications.map((item) => (
+              <li key={item.title}>
+                <span>{item.title}</span>
+                <span className="credential-meta">
+                  {item.issuer}
+                  {item.date ? ` · ${item.date}` : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <Link className="text-link" href="/certifications">
+            See certificates <ArrowUpRight size={16} />
+          </Link>
         </div>
       </section>
 

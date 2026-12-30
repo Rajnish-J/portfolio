@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
 import type { posts as postsType } from '@/lib/portfolio-data'
 import { postBodies, getReadingStats } from '@/lib/portfolio-data'
+import { PopIn } from '@/components/pop-in'
 import { TracingBeam } from '@/components/ui/tracing-beam'
 
 type Post = (typeof postsType)[number]
@@ -62,28 +63,34 @@ export function BlogFilter({ posts }: { posts: Post[] }) {
       </div>
 
       {filter === 'all' && featured && (
-        <section className="blog-featured">
-          <p className="blog-featured-label">$ featured · latest essay</p>
-          <Link className="blog-featured-card" href={`/blog/${featured.slug}`}>
-            <div className="blog-featured-content">
-              <p className="blog-featured-meta">
-                {featured.tags.join(' · ')} · {getReadingStats(postBodies[featured.slug]).minutes}{' '}
-                min read
-              </p>
-              <h2>{featured.title}</h2>
-              <p className="blog-featured-excerpt">{featured.excerpt}</p>
-              <div className="blog-featured-byline">
-                <span className="blog-avatar">{initials(featured.author)}</span>
-                <span>
-                  by {featured.author} · {featured.date}
-                </span>
+        <PopIn>
+          <section className="blog-featured">
+            <p className="blog-featured-label">$ featured · latest essay</p>
+            <Link className="blog-featured-card" href={`/blog/${featured.slug}`}>
+              <div className="blog-featured-content">
+                <p className="blog-featured-meta">
+                  {featured.tags.join(' · ')} · {getReadingStats(postBodies[featured.slug]).minutes}{' '}
+                  min read
+                </p>
+                <h2>{featured.title}</h2>
+                <p className="blog-featured-excerpt">{featured.excerpt}</p>
+                <div className="blog-featured-byline">
+                  <span className="blog-avatar">{initials(featured.author)}</span>
+                  <span>
+                    by {featured.author} · {featured.date}
+                  </span>
+                </div>
               </div>
-            </div>
-            {featured.coverImage && (
-              <img className="blog-featured-image" src={featured.coverImage} alt={featured.title} />
-            )}
-          </Link>
-        </section>
+              {featured.coverImage && (
+                <img
+                  className="blog-featured-image"
+                  src={featured.coverImage}
+                  alt={featured.title}
+                />
+              )}
+            </Link>
+          </section>
+        </PopIn>
       )}
 
       <TracingBeam className="max-w-none">
@@ -91,31 +98,35 @@ export function BlogFilter({ posts }: { posts: Post[] }) {
           const yearPosts = visible.filter((post) => yearOf(post.date) === year)
           return (
             <section className="section-wrap posts-list" key={year}>
-              <h2 className="blog-year-heading">
-                {year} <span>— {yearPosts.length} posts this year</span>
-              </h2>
-              {yearPosts.map((post) => (
-                <Link className="post-row" href={`/blog/${post.slug}`} key={post.slug}>
-                  {post.coverImage && (
-                    <img className="post-row-image" src={post.coverImage} alt={post.title} />
-                  )}
-                  <span className="post-number">{shortDate(post.date)}</span>
-                  <div>
-                    <h2>{post.title}</h2>
-                    <p>{post.excerpt}</p>
-                  </div>
-                  <div className="post-row-meta">
-                    <div className="post-row-tags">
-                      {post.tags.map((tag) => (
-                        <span key={tag}>{tag}</span>
-                      ))}
+              <PopIn>
+                <h2 className="blog-year-heading">
+                  {year} <span>— {yearPosts.length} posts this year</span>
+                </h2>
+              </PopIn>
+              {yearPosts.map((post, index) => (
+                <PopIn key={post.slug} delay={(index % 3) * 0.06}>
+                  <Link className="post-row" href={`/blog/${post.slug}`}>
+                    {post.coverImage && (
+                      <img className="post-row-image" src={post.coverImage} alt={post.title} />
+                    )}
+                    <span className="post-number">{shortDate(post.date)}</span>
+                    <div>
+                      <h2>{post.title}</h2>
+                      <p>{post.excerpt}</p>
                     </div>
-                    <span className="post-row-time">
-                      {getReadingStats(postBodies[post.slug]).minutes} min
-                    </span>
-                  </div>
-                  <ArrowUpRight size={19} />
-                </Link>
+                    <div className="post-row-meta">
+                      <div className="post-row-tags">
+                        {post.tags.map((tag) => (
+                          <span key={tag}>{tag}</span>
+                        ))}
+                      </div>
+                      <span className="post-row-time">
+                        {getReadingStats(postBodies[post.slug]).minutes} min
+                      </span>
+                    </div>
+                    <ArrowUpRight size={19} />
+                  </Link>
+                </PopIn>
               ))}
             </section>
           )

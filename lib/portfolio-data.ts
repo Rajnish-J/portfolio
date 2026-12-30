@@ -364,17 +364,33 @@ export const achievements = [
   { title: 'Emerging Star Award', org: 'Synergech Technologies', date: '2025' },
 ]
 
-export const certifications = [
+// `image` is a file in public/certificates, e.g. '/certificates/ai-103.webp'.
+// Without one, /certifications draws a placeholder frame.
+// `headline` is the large word the certificate rises over there.
+export type Certification = {
+  title: string
+  headline: string
+  issuer: string
+  date?: string
+  image?: string
+}
+
+export const certifications: Certification[] = [
   {
     title: 'Microsoft Certified: Azure AI Apps and Agents Developer Associate (AI-103)',
+    headline: 'AI Certified.',
     issuer: 'Microsoft',
     date: 'November 2026',
   },
-  { title: 'Claude Code in Action', issuer: 'Anthropic' },
-  { title: 'Building with the Claude API', issuer: 'Anthropic' },
-  { title: 'Introduction to Model Context Protocol', issuer: 'Anthropic' },
-  { title: 'Model Context Protocol: Advanced Topics', issuer: 'Anthropic' },
-  { title: 'Introduction to Agent Skills', issuer: 'Anthropic' },
+  { title: 'Claude Code in Action', headline: 'Claude Code.', issuer: 'Anthropic' },
+  { title: 'Building with the Claude API', headline: 'Claude API.', issuer: 'Anthropic' },
+  { title: 'Introduction to Model Context Protocol', headline: 'Hello, MCP.', issuer: 'Anthropic' },
+  {
+    title: 'Model Context Protocol: Advanced Topics',
+    headline: 'MCP, Advanced.',
+    issuer: 'Anthropic',
+  },
+  { title: 'Introduction to Agent Skills', headline: 'Agent Skills.', issuer: 'Anthropic' },
 ]
 
 const rawPosts = [

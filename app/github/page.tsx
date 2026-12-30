@@ -3,11 +3,9 @@ import { ArrowUpRight } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { BackLink } from '@/components/back-link'
-import { GithubStatGrid } from '@/components/github-stat-grid'
-import { RecentRepos } from '@/components/recent-repos'
 import { ContributionHeatmap } from '@/components/contribution-heatmap'
 import { LanguageBar } from '@/components/language-bar'
-import { RepoList } from '@/components/repo-list'
+import { GithubRepos } from '@/components/github-repos'
 import { contactInfo } from '@/lib/portfolio-data'
 import { getGithubDashboard } from '@/lib/github'
 
@@ -16,19 +14,45 @@ export const metadata = {
   description: 'Public commits, quantified — a live pull from Rajnish J’s GitHub profile.',
 }
 
+const days = (count: number) => `day${count === 1 ? '' : 's'}`
+
 export default async function GithubPage() {
   const stats = await getGithubDashboard('Rajnish-J')
+
+  const headline = stats && [
+    { label: 'Contributions', value: stats.totalContributions, note: 'last 12 months' },
+    {
+      label: 'Current streak',
+      value: stats.streak.current,
+      note: `${days(stats.streak.current)} in a row`,
+      accent: true,
+    },
+    {
+      label: 'Longest streak',
+      value: stats.streak.longest,
+      note: `${days(stats.streak.longest)} in a row`,
+    },
+    { label: 'Public repos', value: stats.publicRepoCount, note: 'and counting' },
+    { label: 'Stars earned', value: stats.totalStars, note: 'across them all' },
+  ]
+  const activity =
+    stats &&
+    ([
+      ['Commits', stats.activity.commits],
+      ['Pull requests', stats.activity.pullRequests],
+      ['Issues', stats.activity.issues],
+      ['Reviews', stats.activity.reviews],
+      ['Repos touched', stats.activity.repositoriesContributedTo],
+    ] as const)
 
   return (
     <main>
       <SiteHeader />
-      <section className="subpage-hero section-wrap">
+      <section className="subpage-hero gh-hero section-wrap">
         <p className="eyebrow">Public commits, quantified</p>
         <BackLink href="/" label="Back home" />
         <h1>
-          The honest
-          <br />
-          <em>signal.</em>
+          The honest <em>signal.</em>
         </h1>
         <p className="subpage-lede">
           A dashboard pulled live from {contactInfo.githubHandle} — the public slice of it, anyway.
@@ -39,129 +63,71 @@ export default async function GithubPage() {
             public since {stats.profile.memberSince}
           </p>
         )}
+        <a className="text-link" href={contactInfo.githubUrl} target="_blank" rel="noreferrer">
+          View full profile on GitHub <ArrowUpRight size={16} />
+        </a>
       </section>
 
-      {stats ? (
-        <>
-          <section className="section-wrap">
-            <GithubStatGrid stats={stats} />
-          </section>
+      {stats && headline && activity ? (
+        <div className="gh-board section-wrap">
+          <dl className="gh-strip">
+            {headline.map((item) => (
+              <div className={item.accent ? 'is-accent' : undefined} key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>
+                  {item.value.toLocaleString('en-US')} <small>{item.note}</small>
+                </dd>
+              </div>
+            ))}
+          </dl>
 
-          <section className="section-wrap section-block-tight">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Activity</p>
-                <h2>
-                  Past
-                  <br />
-                  <em>12 months.</em>
-                </h2>
-              </div>
-              <p className="section-intro">
-                Commits, pull requests, reviews, and issues across every repo I&apos;ve touched.
-              </p>
-            </div>
-            <div className="activity-grid">
-              <div className="github-stat-card">
-                <p className="github-stat-value">{stats.activity.commits}</p>
-                <p className="github-stat-label">Commits</p>
-              </div>
-              <div className="github-stat-card">
-                <p className="github-stat-value">{stats.activity.pullRequests}</p>
-                <p className="github-stat-label">Pull requests</p>
-              </div>
-              <div className="github-stat-card">
-                <p className="github-stat-value">{stats.activity.issues}</p>
-                <p className="github-stat-label">Issues</p>
-              </div>
-              <div className="github-stat-card">
-                <p className="github-stat-value">{stats.activity.reviews}</p>
-                <p className="github-stat-label">Reviews</p>
-              </div>
-              <div className="github-stat-card">
-                <p className="github-stat-value">{stats.activity.repositoriesContributedTo}</p>
-                <p className="github-stat-label">Repos touched</p>
-              </div>
-            </div>
-
-            {stats.recentRepos.length > 0 && (
-              <>
-                <div className="section-heading">
-                  <div>
-                    <p className="eyebrow">Right now</p>
-                    <h2>
-                      Actively
-                      <br />
-                      <em>working on.</em>
-                    </h2>
-                  </div>
-                  <p className="section-intro">
-                    Repos with the most commits in the last 12 months, most recent first.
-                  </p>
-                </div>
-                <RecentRepos repos={stats.recentRepos} />
-              </>
-            )}
-          </section>
-
-          <section className="section-wrap section-block-tight">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Contribution heatmap</p>
-                <h2>
-                  Last
-                  <br />
-                  <em>12 months.</em>
-                </h2>
-              </div>
-              <p className="section-intro">
+          <section className="gh-card">
+            <header>
+              <h2>Past 12 months</h2>
+              <p>
                 {stats.totalContributions === 0
                   ? 'Quiet on the public graph — most of my day-to-day work lives in private and enterprise repos.'
-                  : `Current streak: ${stats.streak.current} day${stats.streak.current === 1 ? '' : 's'} · Longest: ${stats.streak.longest} day${stats.streak.longest === 1 ? '' : 's'}.`}
+                  : 'Commits, pull requests, reviews, and issues across every repo I’ve touched.'}
               </p>
-            </div>
+            </header>
             <ContributionHeatmap weeks={stats.weeks} />
+            <dl className="gh-activity">
+              {activity.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value.toLocaleString('en-US')}</dd>
+                </div>
+              ))}
+            </dl>
           </section>
 
-          <section className="section-wrap section-block-tight">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Languages</p>
-                <h2>
-                  Weighted by
-                  <br />
-                  <em>bytes.</em>
-                </h2>
-              </div>
-              <p className="section-intro">
-                Aggregated across my public repositories, largest first.
-              </p>
-            </div>
+          <section className="gh-card">
+            <header>
+              <h2>Languages</h2>
+              <p>Weighted by bytes across my public repositories.</p>
+            </header>
             <LanguageBar languages={stats.languages} />
           </section>
 
-          <section className="section-wrap section-block-tight">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">Featured</p>
-                <h2>
-                  Repos worth
-                  <br />
-                  <em>a look.</em>
-                </h2>
-              </div>
-              <a
-                className="text-link"
-                href={contactInfo.githubUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View full profile on GitHub <ArrowUpRight size={16} />
-              </a>
-            </div>
-            <RepoList repos={stats.topRepos} />
-          </section>
-        </>
+          <div className="gh-columns">
+            {stats.recentRepos.length > 0 && (
+              <section className="gh-card">
+                <header>
+                  <h2>Actively working on</h2>
+                  <p>Most commits in the last 12 months.</p>
+                </header>
+                <GithubRepos repos={stats.recentRepos} />
+              </section>
+            )}
+            <section className="gh-card">
+              <header>
+                <h2>Repos worth a look</h2>
+                <p>Featured on my profile.</p>
+              </header>
+              <GithubRepos repos={stats.topRepos} />
+            </section>
+          </div>
+        </div>
       ) : (
         <section className="section-wrap section-block-tight">
           <p className="section-intro">
