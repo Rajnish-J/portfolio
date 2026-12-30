@@ -52,7 +52,7 @@ export function createHelpers() {
     spot.add(agent.root)
     const inward = bearing + Math.PI
     const face = inward + Math.atan2(Math.sin(LENS - inward), Math.cos(LENS - inward)) * OPEN
-    return { ...agent, lamp, face, seat: agent.crest.position.y, hold: 0, spun: 0 }
+    return { ...agent, lamp, face, seat: agent.crest.position.y, hold: 0, spun: 0, glee: 0 }
   })
   // each on the ground where it stands, not on a floor
   group.updateMatrixWorld(true)
@@ -115,6 +115,19 @@ export function createHelpers() {
 
   return {
     group,
+    /* Where each of them is, for a hand to find; none while they are asleep. */
+    faces: () =>
+      group.visible && !still.visible
+        ? crew.map(({ root }) => {
+            const at = root.getWorldPosition(new Vector3())
+            at.y += 0.75 * spot.scale.y * SIZE
+            return at
+          })
+        : [],
+    /* It turns about, and its light flares. */
+    poke(i: number) {
+      if (crew[i].glee < 0.3) crew[i].glee = 1
+    },
     update(s: number, far: number, time: number, dt: number) {
       group.visible = inView(STOPS.helpers, s, far)
       if (!group.visible) return
@@ -137,18 +150,23 @@ export function createHelpers() {
         const busy = i === holder ? 1 - flight : i === next ? flight : 0
         one.hold += (busy - one.hold) * Math.min(1, dt * 7)
         const { hold } = one
-        if (turns) one.spun = (one.spun + dt * (0.5 + hold * 4)) % turns
+        const glee = (one.glee = Math.max(0, one.glee - dt / 1.4))
+        if (turns) one.spun = (one.spun + dt * (0.5 + hold * 4 + glee * 14)) % turns
         // leans in to take the light, and drifts about its place between times
         const sway = Math.sin(time * 1.3 + i * 2.1)
-        root.rotation.set(sway * 0.05 * awake, face, -0.1 * hold * awake)
+        root.rotation.set(
+          sway * 0.05 * awake,
+          face + smooth(1, 0, glee) * Math.PI * 2,
+          -0.1 * hold * awake,
+        )
         // eyes on the light, wherever it is
         const dx = orb.position.x - root.position.x,
           dz = orb.position.z - root.position.z
         const toward = Math.atan2(-dz, dx) - face
         const off = Math.atan2(Math.sin(toward), Math.cos(toward))
-        const bob = Math.sin(time * 1.9 + i * 2.4) * 0.035
+        const bob = Math.sin(time * 1.9 + i * 2.4) * 0.035 + Math.sin(glee * Math.PI) * 0.22
         pose(one, awake, bob, 0.08 + hold * 0.3, Math.max(-0.8, Math.min(0.8, off)) * (1 - hold))
-        lamp.color.lerpColors(asleep, glow, awake * (0.62 + 0.38 * hold))
+        lamp.color.lerpColors(asleep, glow, awake * (0.62 + 0.38 * Math.max(hold, glee)))
       })
     },
     /* On a tall screen the lens is nearer behind him, and they are between the two for longer: small

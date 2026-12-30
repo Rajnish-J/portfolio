@@ -14,7 +14,7 @@ import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import {
   beats,
   chapterOneLabel,
@@ -29,9 +29,10 @@ import { JourneyPaper } from '@/components/journey-paper'
 import { JourneyScale, type ScaleHandle } from '@/components/journey-scale'
 import { holdScroll, jumpTo } from '@/components/journey-smooth-scroll'
 import { checkpoints, type CampName } from '@/lib/journey-checkpoints'
+import { marks } from '@/lib/journey-scale'
 import { CUES, TOTAL } from '@/lib/journey-motion'
 import { progressForT, warp } from '@/lib/journey-pacing'
-import type { JourneyWorld } from '@/lib/journey-3d/world'
+import type { JourneyWorld, View } from '@/lib/journey-3d/world'
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -56,6 +57,16 @@ const TODAY = today.at + fadeIn(today) + 0.3 // its words fully up
 const VEIL = 0.4 // seconds for the mist to close; it takes twice that to open
 const TOO_FAR = 9 // seconds of story the reader can be ahead before the mist brings the traveller on
 const RACING = 2.5 // story seconds a second: faster than this, and they would only be left again
+/* the lenses of lib/journey-3d/world.ts, named here so that three.js is not loaded for them */
+const LENSES: [View, string][] = [
+  ['trail', 'Trail'],
+  ['eagle', 'Eagle'],
+  ['close', 'Close'],
+]
+/* where the reader is set down for each stop: the words fully up */
+const STOPS_AT = beats.map((b) => b.at + fadeIn(b) + 0.3)
+const TAP = 6 // pixels a press may stray and still be a tap, not a drag
+const SWING = 0.7 // radians the lens can be dragged to either side
 const CAMPS = Object.keys(checkpoints) as CampName[]
 const TAG = 88 // half the width of a camp's tag and a little over, in pixels: how near an edge it goes
 const STEPS_SHORT = 0.9 // and how far short of them the traveller is set down, to walk the last of it
@@ -165,6 +176,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const mistRef = useRef<'clear' | 'closing' | 'closed' | 'opening'>('clear')
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
+  const [view, setView] = useState<View>('trail')
+  const [relics, setRelics] = useState({ found: 0, near: false })
 
   useEffect(() => {
     const root = rootRef.current,
@@ -198,6 +211,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         // the mist is the scene's own sky, whatever the weather is doing
         onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
         onCamp,
+        onRelics: (found, near) => setRelics({ found, near }),
       })
       if (gone) return w.dispose()
       world = worldRef.current = w
@@ -219,6 +233,45 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         w.setPointer((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
       }
       window.addEventListener('pointermove', move, { passive: true })
+
+      // drag sideways to look around him; let go and the lens swings back
+      // and a press that goes nowhere touches what is under it
+      let from: { x: number; y: number; dragged: boolean } | null = null
+      const point = (e: PointerEvent) => {
+        const box = canvas.getBoundingClientRect()
+        return [e.clientX - box.left, e.clientY - box.top] as const
+      }
+      const grab = (e: PointerEvent) => {
+        if (!e.isPrimary || e.button) return
+        from = { x: e.clientX, y: e.clientY, dragged: false }
+        canvas.setPointerCapture(e.pointerId)
+      }
+      const swing = (e: PointerEvent) => {
+        if (!from) {
+          if (e.pointerType === 'mouse')
+            canvas.style.cursor = w.canTouch(...point(e)) ? 'pointer' : ''
+          return
+        }
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > TAP) from.dragged = true
+        if (!from.dragged) return
+        const turn = ((e.clientX - from.x) / canvas.clientWidth) * 2
+        w.setOrbit(-Math.max(-1, Math.min(1, turn)) * SWING)
+      }
+      const release = (e: PointerEvent) => {
+        if (from && !from.dragged && e.type === 'pointerup') w.touch(...point(e))
+        from = null
+        w.setOrbit(0)
+      }
+      canvas.addEventListener('pointerdown', grab)
+      canvas.addEventListener('pointermove', swing)
+      canvas.addEventListener('pointerup', release)
+      canvas.addEventListener('pointercancel', release)
+      cleanups.push(() => {
+        canvas.removeEventListener('pointerdown', grab)
+        canvas.removeEventListener('pointermove', swing)
+        canvas.removeEventListener('pointerup', release)
+        canvas.removeEventListener('pointercancel', release)
+      })
 
       w.settle(reader.current)
       await w.prepare()
@@ -355,6 +408,21 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
     todayRef.current?.focus({ preventScroll: true })
   }
 
+  const travel = (step: 1 | -1) => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const T = reader.current
+    const next =
+      step > 0 ? STOPS_AT.find((s) => s > T + 0.2) : STOPS_AT.findLast((s) => s < T - 0.2)
+    if (next !== undefined)
+      jumpTo(trigger.start + progressForT(next) * (trigger.end - trigger.start))
+  }
+
+  const look = (next: View) => {
+    setView(next)
+    worldRef.current?.setView(next)
+  }
+
   /* While a paper is open the page stays where it is, and the scene waits behind it. */
   const openPaper = (name: CampName) => {
     paperRefs.current[name]?.showModal()
@@ -382,6 +450,48 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         <button ref={skipRef} type="button" className="j3d-skip" onClick={skipToToday}>
           Skip to today <ArrowDown size={15} aria-hidden="true" />
         </button>
+        {ready && (
+          <div className="j3d-controls">
+            <button type="button" aria-label="Previous stop" onClick={() => travel(-1)}>
+              <ChevronLeft size={16} aria-hidden="true" />
+            </button>
+            <button type="button" aria-label="Next stop" onClick={() => travel(1)}>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="j3d-relic"
+              data-near={relics.near}
+              aria-disabled={!relics.near}
+              aria-label={`Collect relic, ${relics.found} of ${marks.length} found`}
+              onClick={() => worldRef.current?.takeNearest()}
+            >
+              {/* a new key for each one found, so that the count jumps every time */}
+              <span key={relics.found}>
+                Relics {relics.found} / {marks.length}
+              </span>
+            </button>
+            <div role="group" aria-label="Camera angle">
+              {LENSES.map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={view === id} onClick={() => look(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {/* on a small screen one button stands for the three, and goes round them */}
+            <button
+              type="button"
+              className="j3d-lens"
+              aria-label={`Camera angle: ${view}. Change`}
+              onClick={() => {
+                const i = LENSES.findIndex(([id]) => id === view)
+                look(LENSES[(i + 1) % LENSES.length][0])
+              }}
+            >
+              {LENSES.find(([id]) => id === view)?.[1]}
+            </button>
+          </div>
+        )}
         {CAMPS.map((name) => (
           <button
             key={name}
@@ -392,6 +502,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
             className="j3d-camp"
             data-camp={name}
             aria-haspopup="dialog"
+            onPointerEnter={() => worldRef.current?.stir(name)}
+            onFocus={() => worldRef.current?.stir(name)}
             onClick={() => openPaper(name)}
           >
             <span>
