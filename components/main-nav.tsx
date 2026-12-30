@@ -40,7 +40,7 @@ const navSections: (NavGroup | NavLink)[] = [
     ],
   },
   { label: 'Journey', href: '/journey' },
-  { label: 'About', href: '/#about' },
+  { label: 'About', href: '/about' },
   { label: 'Contact', href: '/contact' },
 ]
 

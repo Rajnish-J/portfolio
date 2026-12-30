@@ -30,18 +30,13 @@ export function SiteHeader({ variant = 'subpage' }: { variant?: 'home' | 'subpag
 
   useEffect(() => {
     if (!isHome) return
-    const sections = ['about', 'toolkit']
-      .map((id) => document.getElementById(id))
-      .filter(Boolean) as HTMLElement[]
-    if (!sections.length) return
+    const toolkit = document.getElementById('toolkit')
+    if (!toolkit) return
     const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.find((entry) => entry.isIntersecting)
-        if (visible) setSection(visible.target.id === 'about' ? 'About' : 'Toolkit')
-      },
+      ([entry]) => setSection(entry.isIntersecting ? 'Toolkit' : ''),
       { rootMargin: '-45% 0px -45% 0px' },
     )
-    sections.forEach((element) => observer.observe(element))
+    observer.observe(toolkit)
     return () => observer.disconnect()
   }, [isHome])
 
