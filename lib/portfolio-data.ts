@@ -365,12 +365,14 @@ export const achievements = [
 ]
 
 // Only what is finished, newest first. `id` is the entry's address on /certifications, `short` its
-// name in the index there, and `image` a file in public/certificates.
+// name in the index there, `headline` the large words the certificate rises over, and `image` a
+// file in public/certificates.
 export type Certification = {
   id: string
   kind: 'Certification' | 'Course'
   title: string
   short: string
+  headline: string
   issuer: string
   started?: string
   completed: string
@@ -387,6 +389,7 @@ export const certifications: Certification[] = [
     kind: 'Certification',
     title: 'Microsoft Certified: Azure AI Apps and Agents Developer Associate (AI-103)',
     short: 'Azure AI-103',
+    headline: 'AI Certified.',
     issuer: 'Microsoft',
     completed: 'November 14, 2026',
     expires: 'November 15, 2027',
@@ -402,6 +405,7 @@ export const certifications: Certification[] = [
     kind: 'Course',
     title: 'Claude 101',
     short: 'Claude 101',
+    headline: 'Claude 101.',
     issuer: 'Anthropic',
     started: 'July 29, 2026',
     completed: 'October 26, 2026',
@@ -416,6 +420,7 @@ export const certifications: Certification[] = [
     kind: 'Course',
     title: 'AI Fluency: Framework & Foundations',
     short: 'AI Fluency',
+    headline: 'AI Fluency.',
     issuer: 'Anthropic',
     started: 'July 29, 2026',
     completed: 'October 25, 2026',
@@ -431,6 +436,7 @@ export const certifications: Certification[] = [
     kind: 'Course',
     title: 'Building with the Claude API',
     short: 'Claude API',
+    headline: 'Claude API.',
     issuer: 'Anthropic',
     started: 'June 10, 2026',
     completed: 'July 26, 2026',
@@ -445,6 +451,7 @@ export const certifications: Certification[] = [
     kind: 'Course',
     title: 'Claude Code in Action',
     short: 'Claude Code',
+    headline: 'Claude Code.',
     issuer: 'Anthropic',
     started: 'June 10, 2026',
     completed: 'June 22, 2026',
@@ -459,6 +466,7 @@ export const certifications: Certification[] = [
     kind: 'Course',
     title: 'Introduction to Model Context Protocol',
     short: 'MCP',
+    headline: 'Hello, MCP.',
     issuer: 'Anthropic',
     started: 'June 10, 2026',
     completed: 'June 14, 2026',
@@ -473,6 +481,7 @@ export const certifications: Certification[] = [
     kind: 'Course',
     title: 'Introduction to Agent Skills',
     short: 'Agent Skills',
+    headline: 'Agent Skills.',
     issuer: 'Anthropic',
     started: 'June 10, 2026',
     completed: 'June 10, 2026',

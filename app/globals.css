@@ -2617,51 +2617,102 @@ h2 em {
   border-color: var(--green);
   font-weight: 500;
 }
-.certificate-entry {
+.certificates {
+  /* how much of the screen a scene holds, and how much scrolling stands the certificate up */
+  --pin: 100svh;
+  --pin-top: 0px;
+  --travel: 75svh;
+}
+.certificate-scene {
+  position: relative;
+  height: calc(var(--pin) + var(--travel));
+}
+.certificate-track {
+  position: absolute;
+  top: 0;
+  height: var(--travel);
+}
+.certificate-anchor {
+  position: absolute;
+  bottom: 0;
+  scroll-margin-top: var(--pin-top);
+}
+.certificate-pin {
+  position: sticky;
+  top: var(--pin-top);
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 40px;
-  padding: 36px 0;
-  border-top: 1px solid var(--line);
-  scroll-margin-top: 0;
+  place-items: center;
+  height: var(--pin);
 }
-.certificate-entry:first-child {
-  border-top: 0;
-  padding-top: 0;
+.certificate-stage {
+  position: relative;
+  /* as wide as fits, and never taller than the scene */
+  width: min(100%, calc((var(--pin) - 150px) * var(--ratio)));
+  container-type: inline-size;
+  perspective: 1000px;
 }
-.certificate-frame {
-  perspective: 900px;
+.certificate-headline {
+  position: absolute;
+  right: 0;
+  left: 0;
+  /* its feet touch the far edge of the certificate as that lies back */
+  top: calc(47cqw / var(--ratio));
+  margin: 0;
+  color: var(--green);
+  font-family: var(--font-certificate), serif;
+  font-size: 19cqw;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateY(-88%);
 }
-.certificate-frame button {
+.certificate-card {
   position: relative;
   display: block;
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: 10px;
-  overflow: hidden;
   background: none;
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 45%);
   cursor: zoom-in;
+  will-change: transform;
 }
-.certificate-frame img,
+.certificate-card img,
 .certificate-dialog img {
   display: block;
   width: 100%;
   height: auto;
 }
-.certificate-enlarge {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
+.certificate-caption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.certificate-caption button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: -10px;
+  padding: 10px;
+  border: 0;
+  background: none;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.certificate-text {
   display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #fbfaf5;
-  color: #20211d;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 16px 40px;
+  padding: 8px 0 70px;
+  border-bottom: 1px solid var(--line);
+}
+.certificate-entry:last-child .certificate-text {
+  border-bottom: 0;
 }
 .certificate-text h2 {
   margin: 6px 0 0;
@@ -2678,7 +2729,7 @@ h2 em {
 .certificate-learned {
   display: grid;
   gap: 8px;
-  margin: 14px 0 18px;
+  margin: 0 0 18px;
 }
 .certificate-learned p {
   margin: 0;
@@ -2754,16 +2805,43 @@ h2 em {
     font-size: 13px;
     white-space: nowrap;
   }
-  .certificate-entry {
-    gap: 28px;
-    scroll-margin-top: 60px;
+  .certificates {
+    --pin-top: 62px;
+    --pin: min(100svh - 62px, 720px);
+    --travel: min(75svh, 640px);
   }
 }
 @media (max-width: 700px) {
-  .certificate-entry {
+  /* a certificate is small on a phone, so its scene need not hold the whole screen */
+  .certificates {
+    --pin: min(66svh, 460px);
+    --travel: 60svh;
+  }
+  .certificate-text {
     grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-    padding: 28px 0;
+    padding-bottom: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .certificate-scene {
+    height: auto;
+    padding: 40px 0 24px;
+  }
+  .certificate-track {
+    height: 0;
+  }
+  .certificate-pin {
+    position: static;
+    height: auto;
+  }
+  .certificate-headline {
+    display: none;
+  }
+  .certificate-card {
+    transform: none !important;
+  }
+  .certificate-caption {
+    opacity: 1 !important;
   }
 }
 .recent-repo-list {

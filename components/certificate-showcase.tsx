@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { Maximize2, X } from 'lucide-react'
-import { MotionConfig, motion } from 'motion/react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { ArrowUpRight, X } from 'lucide-react'
+import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react'
 import type { Certification } from '@/lib/portfolio-data'
 
 function facts(certificate: Certification) {
@@ -82,60 +82,130 @@ function CertificateIndex({ certificates }: { certificates: Certification[] }) {
   )
 }
 
+const LYING = 64 // degrees it leans back at first
+const TILT = 5 // degrees it follows the mouse by, once it stands
+
+/* The certificate lies back under its headline. While the scene is pinned, scrolling stands it up
+   until it covers the headline; then the page moves on to what it was about. */
+function CertificateScene({
+  certificate,
+  index,
+  onEnlarge,
+}: {
+  certificate: Certification
+  index: number
+  onEnlarge: () => void
+}) {
+  const trackRef = useRef<HTMLDivElement>(null)
+  const { scrollYProgress } = useScroll({ target: trackRef, offset: ['start start', 'end start'] })
+  const up = useSpring(useTransform(scrollYProgress, [0.04, 0.8], [0, 1]), {
+    stiffness: 170,
+    damping: 30,
+  })
+  const mouseX = useMotionValue(0) // -0.5 to 0.5 across the certificate
+  const mouseY = useMotionValue(0)
+  const tiltX = useSpring(mouseX, { stiffness: 120, damping: 18 })
+  const tiltY = useSpring(mouseY, { stiffness: 120, damping: 18 })
+
+  const rotateX = useTransform(() => LYING * (1 - up.get()) - tiltY.get() * TILT * up.get())
+  const rotateY = useTransform(() => tiltX.get() * TILT * up.get())
+  const scale = useTransform(up, [0, 1], [0.55, 1])
+  const y = useTransform(up, [0, 1], ['8%', '0%'])
+  const caption = useTransform(() => Math.min(1, Math.max(0, (up.get() - 0.85) / 0.15)))
+
+  return (
+    <article className="certificate-entry">
+      <div className="certificate-scene">
+        <div className="certificate-track" ref={trackRef}>
+          {/* the index leads here, where the certificate is standing */}
+          <span className="certificate-anchor" id={certificate.id} />
+        </div>
+        <div className="certificate-pin">
+          <div
+            className="certificate-stage"
+            style={
+              { '--ratio': certificate.kind === 'Certification' ? 1.89 : 1.32 } as CSSProperties
+            }
+          >
+            <p className="certificate-headline" aria-hidden="true">
+              {certificate.headline}
+            </p>
+            <motion.button
+              type="button"
+              className="certificate-card"
+              aria-label={`Enlarge the ${certificate.title} certificate`}
+              style={{ rotateX, rotateY, scale, y }}
+              onClick={onEnlarge}
+              onPointerMove={(event) => {
+                if (event.pointerType !== 'mouse') return
+                const box = event.currentTarget.getBoundingClientRect()
+                mouseX.set((event.clientX - box.left) / box.width - 0.5)
+                mouseY.set((event.clientY - box.top) / box.height - 0.5)
+              }}
+              onPointerLeave={() => {
+                mouseX.set(0)
+                mouseY.set(0)
+              }}
+            >
+              <img src={certificate.image} alt="" />
+            </motion.button>
+            <motion.div className="certificate-caption" style={{ opacity: caption }}>
+              <span>
+                {String(index + 1).padStart(2, '0')} / {certificate.issuer}
+              </span>
+              <button type="button" tabIndex={-1} aria-hidden="true" onClick={onEnlarge}>
+                Enlarge <ArrowUpRight size={13} />
+              </button>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+      <div className="certificate-text">
+        <div>
+          <p className="certificate-issuer">
+            {certificate.issuer} · {certificate.kind}
+          </p>
+          <h2>{certificate.title}</h2>
+        </div>
+        <div>
+          <div className="certificate-learned">
+            {certificate.learned.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+          <dl className="certificate-facts">
+            {facts(certificate).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </article>
+  )
+}
+
 export function CertificateShowcase({ certificates }: { certificates: Certification[] }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState<Certification | null>(null)
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <div className="certificates section-wrap">
         <CertificateIndex certificates={certificates} />
         <div>
-          {certificates.map((certificate) => (
-            <article className="certificate-entry" id={certificate.id} key={certificate.id}>
-              <motion.div
-                className="certificate-frame"
-                initial="back"
-                whileInView="up"
-                viewport={{ once: true, amount: 0.3 }}
-              >
-                <motion.button
-                  type="button"
-                  aria-label={`Enlarge the ${certificate.title} certificate`}
-                  variants={{ back: { rotateX: 38, scale: 0.9 }, up: { rotateX: 0, scale: 1 } }}
-                  transition={{ duration: 0.7, ease: [0.2, 0.7, 0.2, 1] }}
-                  style={{ transformOrigin: '50% 100%' }}
-                  onClick={() => {
-                    setOpen(certificate)
-                    dialogRef.current?.showModal()
-                  }}
-                >
-                  <img src={certificate.image} alt="" />
-                  <span className="certificate-enlarge">
-                    <Maximize2 size={13} />
-                  </span>
-                </motion.button>
-              </motion.div>
-              <div className="certificate-text">
-                <p className="certificate-issuer">
-                  {certificate.issuer} · {certificate.kind}
-                </p>
-                <h2>{certificate.title}</h2>
-                <div className="certificate-learned">
-                  {certificate.learned.map((line) => (
-                    <p key={line}>{line}</p>
-                  ))}
-                </div>
-                <dl className="certificate-facts">
-                  {facts(certificate).map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd>{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </article>
+          {certificates.map((certificate, index) => (
+            <CertificateScene
+              key={certificate.id}
+              certificate={certificate}
+              index={index}
+              onEnlarge={() => {
+                setOpen(certificate)
+                dialogRef.current?.showModal()
+              }}
+            />
           ))}
         </div>
       </div>
@@ -153,6 +223,6 @@ export function CertificateShowcase({ certificates }: { certificates: Certificat
         </button>
         {open && <img src={open.image} alt={`${open.title} certificate, awarded to Rajnish J`} />}
       </dialog>
-    </MotionConfig>
+    </>
   )
 }
