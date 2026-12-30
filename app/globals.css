@@ -16,7 +16,6 @@
   --scrim: rgba(15, 15, 14, 0.5);
   --stage: #f2f0ea;
   --radius: 0rem;
-  --glyph-matrix-color: rgba(8, 8, 8, 0.42);
   color-scheme: light;
 }
 .dark {
@@ -32,7 +31,6 @@
   --on-ink-soft: #f5f4ee;
   --scrim: rgba(0, 0, 0, 0.6);
   --stage: #212220;
-  --glyph-matrix-color: rgba(245, 244, 238, 0.3);
   color-scheme: dark;
 }
 @theme inline {
@@ -559,17 +557,13 @@ a {
   padding-top: 72px;
   padding-bottom: 72px;
 }
-.glyph-matrix {
+.ambient-bg {
   position: fixed;
   inset: 0;
   z-index: -1;
-  pointer-events: none;
-}
-.glyph-matrix__canvas {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 .eyebrow {
   display: flex;
@@ -4421,66 +4415,45 @@ html:has(.j3d-page) {
   }
 }
 
-/* ---------- hello intro ----------
-   The arrival overlay. Everything that makes it move is here: HelloBootstrap only sets the
-   `hello-skip` / `hello-playing` classes on <html>, so the animation runs even before hydration.
-   Timings: 0.8s stem, 2.8s script after a 0.7s delay, 0.4s hold, 0.6s fade = ~4.5s. The 4600ms
-   scroll-lock release in components/hello-bootstrap.tsx has to stay in step with these. */
-.hello-intro {
+/* ---------- loader ----------
+   The arrival screen. It stays hidden unless LoaderBootstrap puts `ld-play` on <html>, so a
+   return visit, reduced motion or no JavaScript never shows it. */
+.ld-greet {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--background);
-  animation: hello-out 0.6s ease 3.9s forwards;
+  display: none;
+  place-content: center;
+  overflow: hidden;
+  container-type: size;
+  background: #20211d;
+  color: #f4f3ee;
+  transition:
+    transform 1s cubic-bezier(0.8, 0, 0.2, 1),
+    border-radius 1s;
 }
-.hello-intro.is-dismissed {
-  animation: hello-out 0.35s ease forwards;
-}
-.hello-intro svg {
-  width: min(46vw, 420px);
-  height: auto;
-  color: var(--foreground);
-  overflow: visible;
-}
-.hello-intro path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 14.8883;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  /* pathLength="1" on the element normalises both outlines, so one keyframe drives both. */
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-.hello-intro path:nth-of-type(1) {
-  animation: hello-draw 0.8s ease-in-out forwards;
-}
-.hello-intro path:nth-of-type(2) {
-  animation: hello-draw 2.8s ease-in-out 0.7s forwards;
-}
-@keyframes hello-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes hello-out {
-  to {
-    opacity: 0;
-    transform: scale(1.04);
-    visibility: hidden;
-  }
-}
-html.hello-playing {
+html.ld-play {
   overflow: hidden;
 }
-html.hello-skip .hello-intro {
-  display: none;
+html.ld-play .ld-greet {
+  display: grid;
 }
-@media (max-width: 760px) {
-  .hello-intro svg {
-    width: min(74vw, 320px);
-  }
+.ld-greet.ld-out {
+  transform: translateY(-101%);
+  border-radius: 0 0 50% 50% / 0 0 30% 30%;
+}
+.ld-word {
+  font-size: clamp(30px, 9cqw, 84px);
+}
+.ld-word::before {
+  content: '•';
+  color: #7fb08a;
+  margin-right: 0.35em;
+}
+.ld-count {
+  position: absolute;
+  right: 24px;
+  bottom: 16px;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
 }
