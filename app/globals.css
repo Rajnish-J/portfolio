@@ -16,7 +16,6 @@
   --scrim: rgba(15, 15, 14, 0.5);
   --stage: #f2f0ea;
   --radius: 0rem;
-  --glyph-matrix-color: rgba(8, 8, 8, 0.42);
   color-scheme: light;
 }
 .dark {
@@ -32,7 +31,6 @@
   --on-ink-soft: #f5f4ee;
   --scrim: rgba(0, 0, 0, 0.6);
   --stage: #212220;
-  --glyph-matrix-color: rgba(245, 244, 238, 0.3);
   color-scheme: dark;
 }
 @theme inline {
@@ -559,17 +557,13 @@ a {
   padding-top: 72px;
   padding-bottom: 72px;
 }
-.glyph-matrix {
+.ambient-bg {
   position: fixed;
   inset: 0;
   z-index: -1;
-  pointer-events: none;
-}
-.glyph-matrix__canvas {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 .eyebrow {
   display: flex;

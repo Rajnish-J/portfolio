@@ -5,7 +5,7 @@ import { ThemeBootstrap } from '@/components/theme-bootstrap'
 import { Loader } from '@/components/loader'
 import { LoaderBootstrap } from '@/components/loader-bootstrap'
 import { ScrollToTop } from '@/components/scroll-to-top'
-import { GlyphMatrix } from '@/components/glyph-matrix'
+import { Background } from '@/components/background'
 import './globals.css'
 
 // Self-hosted (latin subset) to avoid Turbopack's next/font/google failures. Exposed as
@@ -66,7 +66,7 @@ export default function RootLayout({
         <ThemeBootstrap />
         <LoaderBootstrap />
         <Loader />
-        <GlyphMatrix />
+        <Background />
         {children}
         <ScrollToTop />
         {process.env.NODE_ENV === 'production' && <Analytics />}
