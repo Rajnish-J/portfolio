@@ -65,6 +65,7 @@ import { createRobot } from './robot'
 import { createSky } from './sky'
 import { sightAt } from './stops'
 import { loadSurfaces } from './surfaces'
+import { createPerson } from './person'
 import { createTraveller } from './traveller'
 import { softDisc } from './water'
 import { createWaypoints } from './waypoints'
@@ -168,7 +169,8 @@ export async function createJourneyWorld(
   await pause()
   const bridge = createBridge(shared.time)
   await pause()
-  const traveller = createTraveller()
+  // without his model he is still himself, only plainer
+  const traveller = createTraveller(await createPerson().catch(() => null))
   await pause()
   const robot = createRobot(heavy)
   await pause()
