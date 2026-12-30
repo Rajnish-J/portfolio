@@ -43,7 +43,6 @@ export default function SkillDots({
 }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [seen, setSeen] = useState(false)
-  const [run, setRun] = useState(0)
 
   useEffect(() => {
     if (!ref.current) return
@@ -53,17 +52,12 @@ export default function SkillDots({
   }, [])
 
   return (
-    <span
-      ref={ref}
-      onPointerEnter={() => setRun((n) => n + 1)}
-      role="img"
-      aria-label={`Level ${level} of 3`}
-    >
+    <span ref={ref} role="img" aria-label={`Level ${level} of 3`}>
       <style href="skill-dots" precedence="default">
         {css}
       </style>
       {/* leaving the view remounts the row, so it plays again on the way back */}
-      <Row key={`${variant}${run}${seen}`} variant={variant} level={level} seen={seen} />
+      <Row key={`${variant}${seen}`} variant={variant} level={level} seen={seen} />
     </span>
   )
 }

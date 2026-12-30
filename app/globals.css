@@ -2127,6 +2127,17 @@ h2 em {
     'arch arch arch arch';
   gap: 18px;
 }
+@media (min-width: 801px) and (max-width: 1000px) {
+  /* a quarter of the row is too narrow for a tool here, so the small cells take half */
+  .toolkit-grid {
+    grid-template-areas:
+      'ai ai lang lang'
+      'ai ai back back'
+      'infra infra infra infra'
+      'front front db db'
+      'arch arch arch arch';
+  }
+}
 .toolkit-0 {
   grid-area: lang;
 }
@@ -2269,25 +2280,46 @@ h2 em {
 .tool-pills > span {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 6px 12px 6px 6px;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--paper) 70%, transparent);
   color: var(--foreground);
-  font: 11px var(--font-mono);
+  font: 12px var(--font-mono);
 }
 .tool-badge {
   display: grid;
+  flex: none;
   place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  /* white in dark mode too: several logos are black */
+  background: #fff;
+}
+.tool-badge img {
+  display: block;
   width: 22px;
   height: 22px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--green) 16%, transparent);
-  color: var(--green);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  flex: none;
+}
+.tool-pills > span:hover .tool-badge img {
+  animation: tool-wiggle 0.7s ease-in-out;
+}
+@keyframes tool-wiggle {
+  20% {
+    transform: translateY(-3px) rotate(-12deg) scale(1.12);
+  }
+  50% {
+    transform: translateY(-3px) rotate(12deg) scale(1.12);
+  }
+  75% {
+    transform: rotate(-5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-pills > span:hover .tool-badge img {
+    animation: none;
+  }
 }
 .tool-name {
   white-space: nowrap;
@@ -3362,7 +3394,7 @@ h2 em {
     gap: 7px;
     padding: 4px 10px 4px 4px;
     /* longhand: the base rule sets type with the `font:` shorthand */
-    font-size: 10px;
+    font-size: 11px;
   }
   .github-stat-grid {
     grid-template-columns: 1fr 1fr;
@@ -3383,9 +3415,13 @@ h2 em {
     gap: 16px;
   }
   .tool-badge {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+  .tool-badge img {
     width: 19px;
     height: 19px;
-    border-radius: 6px;
   }
   .career-path {
     min-height: 620px;

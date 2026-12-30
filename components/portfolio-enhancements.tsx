@@ -13,32 +13,8 @@ import {
   Server,
   ShieldCheck,
 } from 'lucide-react'
-import type { IconType } from 'react-icons'
 import { contactInfo } from '@/lib/portfolio-data'
 import SkillDots from '@/components/skill-dots'
-import {
-  SiClaude,
-  SiDocker,
-  SiFastapi,
-  SiGit,
-  SiGithubactions,
-  SiGithubcopilot,
-  SiGo,
-  SiJavascript,
-  SiLangchain,
-  SiLanggraph,
-  SiMysql,
-  SiNeon,
-  SiNextdotjs,
-  SiOpentofu,
-  SiPostgresql,
-  SiPython,
-  SiReact,
-  SiSpringboot,
-  SiTailwindcss,
-  SiTerraform,
-  SiTypescript,
-} from 'react-icons/si'
 
 export const socialLinks = [
   ['LinkedIn', contactInfo.linkedinUrl, 'in', Send],
@@ -140,12 +116,11 @@ export function TypewriterHeadline() {
 
 const TIERS = { 3: 'core', 2: 'working', 1: 'familiar' } as const
 
-function SkillBadge({ icon }: { icon: IconType | string }) {
-  if (typeof icon === 'string') return <span className="tool-badge">{icon}</span>
-  const Icon = icon
+/* `image` is a file in public/toolkit: the tool's own logo, or a drawing where it has none. */
+function SkillBadge({ image }: { image: string }) {
   return (
     <span className="tool-badge">
-      <Icon size={13} />
+      <img src={`/toolkit/${image}.svg`} alt="" width={22} height={22} loading="lazy" />
     </span>
   )
 }
@@ -157,11 +132,11 @@ export function Toolkit() {
       'The building blocks, day to day',
       Code2,
       [
-        ['Python', 3, SiPython],
-        ['TypeScript', 3, SiTypescript],
-        ['JavaScript', 2, SiJavascript],
-        ['Java', 2, 'JA'],
-        ['Go', 1, SiGo],
+        ['Python', 3, 'python'],
+        ['TypeScript', 3, 'typescript'],
+        ['JavaScript', 2, 'javascript'],
+        ['Java', 2, 'java'],
+        ['Go', 1, 'go'],
       ],
     ],
     [
@@ -169,9 +144,9 @@ export function Toolkit() {
       'Interfaces people actually enjoy using',
       LayoutGrid,
       [
-        ['React.js', 3, SiReact],
-        ['Next.js', 3, SiNextdotjs],
-        ['Tailwind CSS', 3, SiTailwindcss],
+        ['React.js', 3, 'react'],
+        ['Next.js', 3, 'nextjs'],
+        ['Tailwind CSS', 3, 'tailwindcss'],
       ],
     ],
     [
@@ -179,11 +154,11 @@ export function Toolkit() {
       'Designing systems that last',
       Server,
       [
-        ['FastAPI', 3, SiFastapi],
-        ['Spring Boot', 2, SiSpringboot],
-        ['REST APIs', 3, 'RS'],
-        ['WebSockets', 1, 'WS'],
-        ['Microservices', 2, 'MS'],
+        ['FastAPI', 3, 'fastapi'],
+        ['Spring Boot', 2, 'spring-boot'],
+        ['REST APIs', 3, 'rest-apis'],
+        ['WebSockets', 1, 'websockets'],
+        ['Microservices', 2, 'microservices'],
       ],
     ],
     [
@@ -191,17 +166,17 @@ export function Toolkit() {
       'Building intelligent, agentic workflows',
       Brain,
       [
-        ['Azure AI Foundry', 3, 'AI'],
-        ['Azure OpenAI', 3, 'AO'],
-        ['LangChain', 2, SiLangchain],
-        ['LangGraph', 2, SiLanggraph],
-        ['RAG', 3, 'RA'],
-        ['MCP', 2, 'MC'],
-        ['AI SDK', 2, 'SD'],
-        ['Claude Code', 3, SiClaude],
-        ['GitHub Copilot', 2, SiGithubcopilot],
-        ['Prompt Engineering', 3, 'PE'],
-        ['AI Agents', 3, 'AG'],
+        ['Azure AI Foundry', 3, 'azure-ai-foundry'],
+        ['Azure OpenAI', 3, 'azure-openai'],
+        ['LangChain', 2, 'langchain'],
+        ['LangGraph', 2, 'langgraph'],
+        ['RAG', 3, 'rag'],
+        ['MCP', 2, 'mcp'],
+        ['AI SDK', 2, 'ai-sdk'],
+        ['Claude Code', 3, 'claude-code'],
+        ['GitHub Copilot', 2, 'github-copilot'],
+        ['Prompt Engineering', 3, 'prompt-engineering'],
+        ['AI Agents', 3, 'ai-agents'],
       ],
     ],
     [
@@ -209,11 +184,11 @@ export function Toolkit() {
       'Shipping it and keeping it healthy',
       Cloud,
       [
-        ['OpenTofu', 3, SiOpentofu],
-        ['Terraform', 2, SiTerraform],
-        ['GitHub Actions', 2, SiGithubactions],
-        ['Docker', 2, SiDocker],
-        ['Git', 3, SiGit],
+        ['OpenTofu', 3, 'opentofu'],
+        ['Terraform', 2, 'terraform'],
+        ['GitHub Actions', 2, 'github-actions'],
+        ['Docker', 2, 'docker'],
+        ['Git', 3, 'git'],
       ],
     ],
     [
@@ -221,9 +196,9 @@ export function Toolkit() {
       'Where the state actually lives',
       Database,
       [
-        ['PostgreSQL', 3, SiPostgresql],
-        ['MySQL', 2, SiMysql],
-        ['NeonDB', 2, SiNeon],
+        ['PostgreSQL', 3, 'postgresql'],
+        ['MySQL', 2, 'mysql'],
+        ['NeonDB', 2, 'neon'],
       ],
     ],
     [
@@ -231,12 +206,12 @@ export function Toolkit() {
       'The patterns that hold enterprise systems together',
       ShieldCheck,
       [
-        ['RBAC', 3, 'RB'],
-        ['Authentication', 3, 'AU'],
-        ['Authorization', 2, 'AZ'],
-        ['Caching', 2, 'CA'],
-        ['Multi-Tenant Systems', 2, 'MT'],
-        ['System Design', 3, 'SY'],
+        ['RBAC', 3, 'rbac'],
+        ['Authentication', 3, 'authentication'],
+        ['Authorization', 2, 'authorization'],
+        ['Caching', 2, 'caching'],
+        ['Multi-Tenant Systems', 2, 'multi-tenant-systems'],
+        ['System Design', 3, 'system-design'],
       ],
     ],
   ] as const
@@ -261,9 +236,9 @@ export function Toolkit() {
               <p>{description}</p>
             </div>
             <div className="tool-pills">
-              {items.map(([item, tier, icon]) => (
+              {items.map(([item, tier, image]) => (
                 <span key={item} title={`${item} — ${TIERS[tier]}`}>
-                  <SkillBadge icon={icon} />
+                  <SkillBadge image={image} />
                   <span className="tool-name">{item}</span>
                   <SkillDots level={tier} />
                 </span>
