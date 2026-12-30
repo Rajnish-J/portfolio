@@ -86,6 +86,9 @@ export function Loader() {
     <div className="ld-greet" ref={ref} aria-hidden="true">
       <div className="ld-word">{word}</div>
       <div className="ld-count">{Math.floor(progress * 100)}%</div>
+      <div className="ld-line">
+        <span style={{ transform: `scaleX(${progress})` }} />
+      </div>
     </div>
   )
 }

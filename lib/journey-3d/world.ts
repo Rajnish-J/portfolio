@@ -43,12 +43,29 @@ import { createLandscape } from './landscape'
 import { moodAt } from './moods'
 import { createPalace } from './palace'
 import { palettes, type Palette } from './palette'
-import { LANDMARKS, clamp01, damp, headingAt, mix, rnd, roadAt, roadPoint, smooth } from './path'
+import {
+  BRIDGE_HALF,
+  LANDMARKS,
+  X_BRIDGE,
+  clamp01,
+  damp,
+  groundY,
+  headingAt,
+  mix,
+  pathZ,
+  rnd,
+  roadAt,
+  roadPoint,
+  smooth,
+  walkY,
+} from './path'
+import { createRelics } from './relics'
 import { createRidges } from './ridges'
 import { createRobot } from './robot'
 import { createSky } from './sky'
 import { sightAt } from './stops'
 import { loadSurfaces } from './surfaces'
+import { createPerson } from './person'
 import { createTraveller } from './traveller'
 import { softDisc } from './water'
 import { createWaypoints } from './waypoints'
@@ -56,6 +73,12 @@ import { createWeather } from './weather'
 import { gustAt, wind } from './wind'
 
 const PRINTS = 90
+
+/* The reader's own zoom, on top of the route's shot: all the way in, he fills more of the picture;
+   all the way out, the lens is up over the trees. `near` draws it in, `lift` raises it. */
+const CLOSE = { near: 0.35 },
+  NARROW = 4.3, // metres from him the lens may be when it is turned right round
+  ABOVE = { near: -0.15, lift: 7 }
 
 export type JourneyWorld = Awaited<ReturnType<typeof createJourneyWorld>>
 
@@ -79,9 +102,17 @@ function pacer(): Pause {
    for as long as it is in the picture. */
 export type OnCamp = (name: CampName, x: number, y: number, shown: boolean) => void
 
+/* A relic has been picked up: how many that makes, and the milestone it stood for. */
+export type OnRelic = (found: number, name: string) => void
+
 export async function createJourneyWorld(
   canvas: HTMLCanvasElement,
-  { heavy, onSky, onCamp }: { heavy: boolean; onSky?: (colour: string) => void; onCamp?: OnCamp },
+  {
+    heavy,
+    onSky,
+    onCamp,
+    onRelic,
+  }: { heavy: boolean; onSky?: (colour: string) => void; onCamp?: OnCamp; onRelic?: OnRelic },
 ) {
   await loadSurfaces(heavy)
   const pause = pacer()
@@ -138,7 +169,8 @@ export async function createJourneyWorld(
   await pause()
   const bridge = createBridge(shared.time)
   await pause()
-  const traveller = createTraveller()
+  // without his model he is still himself, only plainer
+  const traveller = createTraveller(await createPerson(heavy).catch(() => null))
   await pause()
   const robot = createRobot(heavy)
   await pause()
@@ -149,6 +181,11 @@ export async function createJourneyWorld(
   const helpers = createHelpers()
   await pause()
   const camps = createCamps(shared.time, green, heavy)
+  await pause()
+  const relics = createRelics((found, name) => {
+    // those already behind him when the page opens are his without a word
+    if (frame) onRelic?.(found, name)
+  })
   await pause()
   const weather = createWeather(heavy, sunWay)
   const heavens = createSky()
@@ -167,6 +204,7 @@ export async function createJourneyWorld(
     waypoints.group,
     helpers.group,
     camps.group,
+    relics.group,
     weather.group,
     creatures.group,
     debris.group,
@@ -257,6 +295,47 @@ export async function createJourneyWorld(
     palette: Palette = palettes.light,
     shownSky = ''
   const drift = { x: 0, y: 0 }
+  let zoom = 0, // -1 is close, 0 the route's own shot, 1 high above
+    orbit = 0, // radians the reader has turned the lens round the traveller, as many times as they like
+    held = false // whether they have hold of it now
+  const lens = { lift: 0, near: 0, orbit: 0 }
+  const focus = new Vector3()
+  /* Every change is made about the traveller, so he keeps his place in the picture. */
+  function direct(dt: number) {
+    // under the leaves and the gateway's lintel until the road comes out of the forest
+    const room = mix(0.3, 1, smooth(12.6, 14.6, moment))
+    lens.lift = damp(lens.lift, Math.max(0, zoom) * ABOVE.lift * room, 3, dt)
+    lens.near = damp(lens.near, zoom > 0 ? zoom * ABOVE.near : -zoom * CLOSE.near, 3, dt)
+    // left alone it stays where it was put, until he walks on: then it comes round behind him again,
+    // the short way
+    if (!held) {
+      const home = Math.round(orbit / (Math.PI * 2)) * Math.PI * 2
+      orbit = damp(orbit, home, 1.6 * traveller.moving, dt)
+    }
+    lens.orbit = damp(lens.orbit, orbit, held ? 14 : 5, dt)
+    // the jungle is only kept clear on the side the route is seen from: anywhere else, closer in
+    const round = Math.abs(Math.atan2(Math.sin(lens.orbit), Math.cos(lens.orbit)))
+    const astray = smooth(0.6, 1.7, round)
+    roadPoint(traveller.s, 0, focus)
+    focus.y += 1.2
+    const arm = camera.position.sub(focus)
+    const before = Math.atan2(arm.y, Math.hypot(arm.x, arm.z))
+    arm.y += lens.lift
+    arm.multiplyScalar(1 - lens.near)
+    arm.multiplyScalar(mix(1, Math.min(1, NARROW / arm.length()), astray))
+    arm.y += 0.9 * astray // and over the undergrowth
+    arm.applyAxisAngle(up, lens.orbit)
+    // over the ground, wherever it has been swung to, and over the bridge and its posts
+    const x = focus.x + arm.x,
+      z = focus.z + arm.z
+    const deck = Math.abs(x - X_BRIDGE) < BRIDGE_HALF + 2 ? walkY(x, pathZ(x)) + 1.6 : 0
+    const ground = groundY(x, z)
+    const floor = Math.max(ground + 0.7, deck ? mix(ground, deck, astray) : ground) - focus.y
+    arm.y = Math.max(arm.y, floor)
+    camera.rotation.x -= Math.atan2(arm.y, Math.hypot(arm.x, arm.z)) - before
+    camera.rotation.y += lens.orbit
+    eye.copy(camera.position.add(focus))
+  }
   let carried = 0 // how far the wind has taken what floats on it
   /* 0 at either end of 0..1, and 1 for most of the way between. */
   const rim = (u: number) => smooth(0, 0.15, u) * smooth(0, 0.15, 1 - u)
@@ -285,6 +364,8 @@ export async function createJourneyWorld(
 
     const frame = frameAt(moment, s, narrow, eye)
     applyFrame(camera, eye, frame)
+    direct(dt)
+    frame.yaw += lens.orbit
     drift.x = damp(drift.x, pointer.x, 2.5, dt)
     drift.y = damp(drift.y, pointer.y, 2.5, dt)
     camera.translateX(drift.x * 0.3 + Math.sin(time * 0.37) * 0.025)
@@ -293,6 +374,7 @@ export async function createJourneyWorld(
     waypoints.update(s, eye, frame.near, frame.far, time)
     helpers.update(s, frame.far, time, dt)
     camps.update(s, eye, frame.near, frame.far, time)
+    relics.update(s, time, dt)
     fog.near = frame.near
     fog.far = frame.far
 
@@ -370,6 +452,29 @@ export async function createJourneyWorld(
           onCamp(name, (x * 0.5 + 0.5) * wide, (0.5 - y * 0.5) * tall, shown)
         }
     }
+  }
+
+  /* What there is to touch at a point of the canvas, in the page's pixels: whatever is nearest to
+     it, within its own size or a fingertip, whichever is the larger. */
+  function touchable(x: number, y: number) {
+    let best: (() => void) | null = null,
+      least = 1
+    const offer = (at: Vector3, radius: number, act: () => void) => {
+      const away = camera.position.distanceTo(at)
+      warmth.copy(at).project(camera)
+      if (warmth.z > 1) return
+      const size = (radius / away / Math.tan((camera.fov * Math.PI) / 360)) * (tall / 2)
+      const off = Math.hypot((warmth.x * 0.5 + 0.5) * wide - x, (0.5 - warmth.y * 0.5) * tall - y)
+      const share = off / Math.max(size, 26)
+      if (share < least) {
+        least = share
+        best = act
+      }
+    }
+    relics.within(traveller.s).forEach((i) => offer(relics.at[i], 0.35, () => relics.take(i)))
+    if (robot.group.visible && robot.awake) offer(robot.top, 0.4, () => robot.poke())
+    helpers.faces().forEach((at, i) => offer(at, 0.6, () => helpers.poke(i)))
+    return best as (() => void) | null
   }
 
   /* A thing is only really handed to the graphics card the first time it is drawn, and the walk would
@@ -451,6 +556,22 @@ export async function createJourneyWorld(
       clock.set((goal = T))
       for (let i = 0; i < 70; i++) advance(1 / 30, false)
     },
+    /* Whether there is something at this point to touch, and touching it. */
+    canTouch: (x: number, y: number) => touchable(x, y) !== null,
+    touch(x: number, y: number) {
+      touchable(x, y)?.()
+    },
+    stir: camps.poke,
+    /* In (less than 0) or out by so much, as far as it goes either way. */
+    zoomBy(amount: number) {
+      zoom = Math.max(-1, Math.min(1, zoom + amount))
+    },
+    turnBy(radians: number) {
+      orbit += radians
+    },
+    hold(on: boolean) {
+      held = on
+    },
     setPointer(x: number, y: number) {
       pointer = { x, y }
     },
@@ -477,6 +598,7 @@ export async function createJourneyWorld(
       waypoints.paint(p, dark)
       helpers.paint(p, dark)
       camps.paint(p, dark)
+      relics.paint(p, dark)
       debris.paint(p)
       weather.paint(dark)
       creatures.paint(dark)

@@ -66,6 +66,20 @@ const ROUTE = [
   [78, 10.3, 3.9, 1.7, -12.4, 14.1, 52.6, 1, 24, 175],
 ]
 
+/* Arrivals: just before a great milestone's board comes down, the lens swings out round the
+   traveller and home again. Written in story time, so it runs backwards as well as it runs on. */
+const SWEEPS = [
+  { T: 23.1, reach: 1.7, turn: 0.42 }, // graduation
+  { T: 52.2, reach: 1.5, turn: 0.4 }, // the star
+  { T: 56.7, reach: 1.5, turn: 0.4 }, // the job he has now
+  { T: 71.9, reach: 1.5, turn: 0.36 }, // the badge
+]
+const sweepAt = (T: number) =>
+  SWEEPS.reduce((sum, one) => {
+    const u = 1 - Math.min(1, Math.abs(T - one.T) / one.reach)
+    return sum + one.turn * u * u * (3 - 2 * u)
+  }, 0)
+
 /* Monotone cubic through the keys: no stop at every key, and no overshoot between them. */
 export function track(keys: number[][], column: number, T: number) {
   const n = keys.length - 1
@@ -104,7 +118,7 @@ export function frameAt(T: number, s: number, narrow: number, eye: Vector3) {
   roadPoint(s, 0, base)
   const road = headingAt(s, 7)
   const castle = Math.atan2(-(CASTLE.z - base.z), CASTLE.x - base.x)
-  const face = mix(road, castle, shot.seek)
+  const face = mix(road, castle, shot.seek) + sweepAt(T)
   const fx = Math.cos(face),
     fz = -Math.sin(face)
 

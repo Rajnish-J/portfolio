@@ -50,6 +50,7 @@ import {
   strapsGeometry,
 } from './figure'
 import type { Palette } from './palette'
+import type { Person } from './person'
 import { track } from './camera'
 import {
   BRIDGE_HALF,
@@ -71,16 +72,30 @@ const THIGH = 0.43,
   SHIN = 0.42,
   ANKLE = 0.085,
   LEG = THIGH + SHIN,
-  HIP_HALF = 0.092,
   STANCE_HALF = 0.075,
   CHEST = 0.43,
-  SHOULDER_HALF = 0.182,
   UPPER_ARM = 0.27,
-  FOREARM = 0.25,
-  HAND = 0.3 // elbow to the middle of the palm
-const HEEL = new Vector2(-0.075, -ANKLE),
-  BALL = new Vector2(0.105, -ANKLE)
-const SOFT = 34 // how sharply the shorter leg takes the hips from the longer; higher is sharper
+  FOREARM = 0.25
+
+/* The lengths he is made to: these for the figure shaped here, and a person's own (person.ts)
+   where there is one. A boy's are not a man's made smaller, so they change as he grows. */
+export type Build = typeof SHAPED
+const SHAPED = {
+  thigh: THIGH,
+  shin: SHIN,
+  ankle: ANKLE, // over the ground, in its boot
+  hip: 0.092, // from the middle
+  shoulder: new Vector3(0, CHEST - 0.035, 0.182), // from the foot of the spine, his right
+  upper: UPPER_ARM,
+  hand: 0.3, // elbow to the middle of the palm
+  neck: new Vector3(0.012, 0.49, 0),
+  head: 0.085,
+  heel: -0.075, // behind the ankle, and the ball of the foot before it
+  ball: 0.105,
+}
+const HEEL = new Vector2(),
+  BALL = new Vector2()
+const SOFT = 70 // how sharply the shorter leg takes the hips from the longer; higher is sharper
 
 type Foot = {
   side: 1 | -1
@@ -107,8 +122,10 @@ const PITCH = [
   [2, 0.3],
 ]
 
-export function createTraveller() {
+export function createTraveller(person: Person | null = null) {
   const root = new Group()
+  if (person) root.add(person.group)
+  const build = person?.build ?? SHAPED
   const dyed = () => new MeshLambertMaterial({ vertexColors: true })
   const mat = {
     shirt: dyed(),
@@ -141,6 +158,14 @@ export function createTraveller() {
     return m
   }
 
+  /* A part of the body itself: only where it hangs from, if there is a person to be it. */
+  const flesh = (parent: Object3D, shape: () => BufferGeometry, material: Material) => {
+    if (!person) return add(parent, shape(), material)
+    const joint = new Group()
+    parent.add(joint)
+    return joint
+  }
+
   /* ---------- body ---------- */
   const pelvis = new Group(),
     spine = new Group(),
@@ -148,20 +173,20 @@ export function createTraveller() {
   root.add(pelvis)
   pelvis.add(spine)
   spine.position.y = 0.06
-  add(spine, coatGeometry(), mat.shirt)
-  add(pelvis, seatGeometry(), mat.trousers)
+  flesh(spine, coatGeometry, mat.shirt)
+  flesh(pelvis, seatGeometry, mat.trousers)
   add(spine, scarfGeometry(), mat.warm)
   // what turns the shirt into a field jacket
   const jacket = new Group()
   spine.add(jacket)
-  add(jacket, jacketGeometry(), mat.shirt)
-  add(jacket, beltGeometry(), mat.boots)
+  flesh(jacket, jacketGeometry, mat.shirt)
+  flesh(jacket, beltGeometry, mat.boots)
 
   const pack = new Group()
   pack.position.set(-0.19, 0.24, 0)
   spine.add(pack)
   add(pack, packGeometry(), mat.pack)
-  add(spine, strapsGeometry(), mat.pack)
+  flesh(spine, strapsGeometry, mat.pack)
   const bedroll = add(pack, bedrollGeometry(), mat.hat, 0, 0.28, 0)
   // a lantern slung from the pack, swinging with the walk
   const lantern = new Group()
@@ -171,75 +196,75 @@ export function createTraveller() {
   add(lantern, new CylinderGeometry(0.031, 0.031, 0.08, 12), mat.glass, 0, -0.1, 0)
 
   // head
-  neck.position.set(0.012, 0.49, 0)
   spine.add(neck)
   const head = new Group()
-  head.position.y = 0.085
   neck.add(head)
-  add(head, headGeometry(), mat.skin)
-  add(head, eyesGeometry(), mat.white)
-  add(head, hairGeometry(), mat.hair)
-  const mop = add(head, mopGeometry(), mat.hair) // what the hat will flatten
+  flesh(head, headGeometry, mat.skin)
+  flesh(head, eyesGeometry, mat.white)
+  flesh(head, hairGeometry, mat.hair)
+  const mop = flesh(head, mopGeometry, mat.hair) // what the hat will flatten
   // tipped back a little, with a band to match the scarf
   const hat = new Group()
   hat.position.set(-0.012, 0.185, 0)
   hat.rotation.z = 0.1
   head.add(hat)
-  add(hat, hatGeometry(), mat.hat)
-  add(hat, bandGeometry(), mat.warm)
+  flesh(hat, hatGeometry, mat.hat)
+  flesh(hat, bandGeometry, mat.warm)
 
   /* ---------- limbs ---------- */
   const arms = ([1, -1] as const).map((side) => {
     const shoulder = new Group(),
       elbow = new Group()
-    shoulder.position.set(0, CHEST - 0.035, side * SHOULDER_HALF)
-    elbow.position.y = -UPPER_ARM
     spine.add(shoulder)
     shoulder.add(elbow)
-    add(
+    flesh(
       shoulder,
-      limbGeometry(UPPER_ARM, [0.062, 0.061, 0.055], (t) => 0.0035 + 0.005 * smooth(0.5, 1, t), {
-        seed: side * 2 + 3,
-      }),
+      () =>
+        limbGeometry(UPPER_ARM, [0.062, 0.061, 0.055], (t) => 0.0035 + 0.005 * smooth(0.5, 1, t), {
+          seed: side * 2 + 3,
+        }),
       mat.shirt,
     )
-    add(
+    flesh(
       elbow,
-      limbGeometry(
-        FOREARM - 0.018,
-        [0.055, 0.053, 0.043],
-        (t) => 0.006 * (1 - smooth(0.1, 0.8, t)),
-        {
-          seed: side * 3 + 5,
-          hem: 0.14,
-        },
-      ),
+      () =>
+        limbGeometry(
+          FOREARM - 0.018,
+          [0.055, 0.053, 0.043],
+          (t) => 0.006 * (1 - smooth(0.1, 0.8, t)),
+          {
+            seed: side * 3 + 5,
+            hem: 0.14,
+          },
+        ),
       mat.shirt,
     )
-    add(elbow, handGeometry(side), mat.skin)
+    flesh(elbow, () => handGeometry(side), mat.skin)
     return { side, shoulder, elbow }
   })
   const legs = ([1, -1] as const).map((side) => {
-    const thigh = add(
+    const thigh = flesh(
       root,
-      limbGeometry(THIGH, [0.08, 0.09, 0.083, 0.074], (t) => 0.004 + 0.005 * smooth(0.55, 1, t), {
-        seed: side + 7,
-      }),
+      () =>
+        limbGeometry(THIGH, [0.08, 0.09, 0.083, 0.074], (t) => 0.004 + 0.005 * smooth(0.55, 1, t), {
+          seed: side + 7,
+        }),
       mat.trousers,
     )
-    const shin = add(
+    const shin = flesh(
       root,
-      limbGeometry(
-        SHIN,
-        [0.074, 0.073, 0.071, 0.067, 0.062, 0.043, 0.038],
-        (t) =>
-          0.005 * (1 - smooth(0, 0.3, t)) +
-          0.006 * smooth(0.5, 0.7, t) * (1 - smooth(0.74, 0.85, t)),
-        { seed: side * 2 + 9 },
-      ),
+      () =>
+        limbGeometry(
+          SHIN,
+          [0.074, 0.073, 0.071, 0.067, 0.062, 0.043, 0.038],
+          (t) =>
+            0.005 * (1 - smooth(0, 0.3, t)) +
+            0.006 * smooth(0.5, 0.7, t) * (1 - smooth(0.74, 0.85, t)),
+          { seed: side * 2 + 9 },
+        ),
       mat.shin,
     )
-    const boot = add(root, bootGeometry(ANKLE), mat.boots)
+    const boot = flesh(root, () => bootGeometry(ANKLE), mat.boots)
     return { side, thigh, shin, boot }
   })
 
@@ -315,7 +340,7 @@ export function createTraveller() {
     basis = new Matrix4()
 
   /* Lay a limb from a to b with its front turned toward `front`. */
-  const lay = (mesh: Mesh, a: Vector3, b: Vector3, front: Vector3) => {
+  const lay = (mesh: Object3D, a: Vector3, b: Vector3, front: Vector3) => {
     y.subVectors(a, b).normalize()
     z.crossVectors(front, y).normalize()
     x.crossVectors(y, z)
@@ -329,6 +354,8 @@ export function createTraveller() {
     fore = new Vector3(),
     bent = new Quaternion()
   const hold = (i: number, target: Vector3, amount: number) => {
+    const UPPER_ARM = build.upper,
+      HAND = build.hand
     const { side, shoulder, elbow } = arms[i]
     if (amount < 0.002) return
     inward.subVectors(target, shoulder.position)
@@ -349,7 +376,11 @@ export function createTraveller() {
     z.crossVectors(x, y)
     bent.setFromRotationMatrix(basis.makeBasis(x, y, z))
     shoulder.quaternion.slerp(bent, amount)
-    elbow.rotation.z = mix(elbow.rotation.z, Math.acos(clamp01(-fore.dot(y))), amount)
+    elbow.rotation.z = mix(
+      elbow.rotation.z,
+      Math.acos(Math.max(-1, Math.min(1, -fore.dot(y)))),
+      amount,
+    )
   }
 
   const tone = {
@@ -368,9 +399,19 @@ export function createTraveller() {
     stage = stageAt(T)
     size = stage.size
     const { young } = stage
-    leg = LEG * size * mix(1, 0.93, young)
+    if (person) person.grow(young)
+    const { shoulder, neck: nape } = build
+    leg = person ? (build.thigh + build.shin) * size : LEG * size * mix(1, 0.93, young)
+    HEEL.set(build.heel, -build.ankle)
+    BALL.set(build.ball, -build.ankle)
+    neck.position.copy(nape)
+    head.position.y = build.head
+    arms.forEach((arm) => {
+      arm.shoulder.position.set(shoulder.x, shoulder.y, arm.side * shoulder.z)
+      arm.elbow.position.y = -build.upper
+    })
     pelvis.scale.setScalar(size)
-    head.scale.setScalar(mix(1, 1.2, young))
+    if (!person) head.scale.setScalar(mix(1, 1.2, young))
     mat.shirt.color
       .lerpColors(tone.uniform, tone.student, stage.student)
       .lerp(tone.jacket, stage.grown)
@@ -397,9 +438,10 @@ export function createTraveller() {
     sight: { focus: Vector3; pull: number } | null = null,
   ) {
     dress(T)
-    const thighLength = (THIGH * leg) / LEG,
-      shinLength = (SHIN * leg) / LEG,
-      ankle = ANKLE * size
+    const whole = build.thigh + build.shin
+    const thighLength = (build.thigh * leg) / whole,
+      shinLength = (build.shin * leg) / whole,
+      ankle = build.ankle * size
     if (!started) {
       s = targetS
       feet.forEach((f) => (f.s = s))
@@ -530,7 +572,7 @@ export function createTraveller() {
     // down at the robot's level whenever they stop beside it
     crouch = damp(crouch, pet && still > 0.55 ? 1 : 0, going ? 9 : 3.5, dt)
     const soft = 0.05 * steep * (grade < 0 ? 1 : 0) * moving // knees give on the way down
-    const stand = ground.y + ankle + leg * (mix(0.985, 0.94, run) - soft - crouch * 0.4)
+    const stand = ground.y + ankle + leg * (mix(0.996, 0.95, run) - soft - crouch * 0.4)
     const bounce = (run * 0.035 + stage.young * moving * 0.012) * Math.cos(cycle * 2 + 2.4)
     weigh += Math.exp(-SOFT * (stand - ground.y))
     const hipTarget = Math.max(ground.y - Math.log(weigh) / SOFT, stand - 0.17) + bounce
@@ -595,7 +637,7 @@ export function createTraveller() {
     /* ---------- legs ---------- */
     legs.forEach(({ side, thigh, shin, boot }, i) => {
       const f = feet[i]
-      pelvis.localToWorld(hip.set(0, 0, side * HIP_HALF))
+      pelvis.localToWorld(hip.set(0, 0, side * build.hip))
       tmp.subVectors(f.ankle, hip)
       const far = tmp.length()
       const d = Math.min(far, leg * 0.9995)
@@ -609,19 +651,41 @@ export function createTraveller() {
       const foot = tmp.multiplyScalar(d).add(hip)
       lay(thigh, hip, knee, front)
       lay(shin, knee, foot, front)
-      thigh.scale.set(size, leg / LEG, size)
-      const calf = size * mix(0.74, 1, stage.trousers) // or the cloth over it
-      shin.scale.set(calf, leg / LEG, calf)
+      if (!person) {
+        thigh.scale.set(size, leg / LEG, size)
+        const calf = size * mix(0.74, 1, stage.trousers) // or the cloth over it
+        shin.scale.set(calf, leg / LEG, calf)
+      }
       boot.scale.setScalar(size)
       boot.position.copy(foot)
       boot.rotation.set(0, yaw - side * 0.09, f.pitch + f.slope, 'YXZ')
     })
 
+    if (person) {
+      root.updateMatrixWorld(true)
+      person.follow(
+        {
+          pelvis,
+          spine,
+          neck,
+          head,
+          arms,
+          legs,
+          yaw,
+          toes: feet.map((f) => (f.pitch < 0 ? -f.pitch : 0)),
+          grips: hands.map((h, i) => h.hold * (i === 0 && (crouch > 0.3 || shading) ? 0.1 : 1)),
+          size,
+        },
+        stage,
+        time,
+      )
+    }
     flutter(time, dt)
   }
 
   /* What the hands are doing, beyond swinging. Right hand first, as in `arms`. */
   const palm = new Vector3()
+  let shading = false
   function reachOut(
     time: number,
     dt: number,
@@ -634,6 +698,7 @@ export function createTraveller() {
     const crossing = Math.abs(s - LANDMARKS.bridge) < BRIDGE_HALF - 0.5 && Math.abs(facing) > 0.6
     const onStick = stage.stick > 0.5
     const gazing = rested && T > 28 && T < 35.4
+    shading = gazing && !onStick
     arms.forEach(({ side }, i) => {
       const hand = hands[i]
       const right = side === 1
@@ -659,10 +724,11 @@ export function createTraveller() {
         palm.copy(reached)
       } else if (right && gazing) {
         want = 1
-        palm.set(0.17, 0.735, 0.085) // shading the eyes, toward the castle
+        if (person) palm.set(0.215, 0.665, 0.12)
+        else palm.set(0.17, 0.735, 0.085) // shading the eyes, toward the castle
       } else if (rested) {
         want = 1
-        palm.set(0.135, 0.315, side * 0.115) // thumbs in the straps
+        palm.set(person ? 0.172 : 0.135, 0.3, side * (person ? 0.128 : 0.115)) // thumbs in the straps
       }
       if (want) hand.at.lerp(palm, hand.hold < 0.05 ? 1 : 1 - Math.exp(-10 * dt))
       hand.hold = damp(hand.hold, want, want ? rate : 7, dt)
@@ -696,7 +762,7 @@ export function createTraveller() {
     reached.set(0.16 + palm.x * 0.3, 0.1, 0.25)
     const grip = spine.localToWorld(tmp.copy(arms[0].elbow.position))
     arms[0].elbow.updateWorldMatrix(true, false)
-    arms[0].elbow.localToWorld(grip.set(0, -HAND, 0))
+    arms[0].elbow.localToWorld(grip.set(0, -build.hand, 0))
     grip.sub(stick.position).normalize()
     stick.quaternion.setFromUnitVectors(y.set(0, 1, 0), grip)
   }
@@ -816,6 +882,7 @@ export function createTraveller() {
       onPlant = fn
     },
     paint(p: Palette) {
+      person?.paint(p)
       tone.uniform.set(p.uniform)
       tone.student.set(p.student)
       tone.jacket.set(p.shirt)

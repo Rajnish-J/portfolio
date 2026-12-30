@@ -18,3 +18,5 @@ next-env.d.ts
 node_modules
 .next/
 .DS_Store
+# python
+__pycache__/

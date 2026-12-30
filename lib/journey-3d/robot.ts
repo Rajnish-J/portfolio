@@ -264,7 +264,8 @@ export function createRobot(heavy: boolean) {
     swept = NaN,
     awake = 0,
     look = 0,
-    rolled = 0
+    rolled = 0,
+    glee = 0 // 1 when it has just been patted, and then less
   const glow = new Color(),
     asleep = new Color(),
     here = new Vector3(),
@@ -274,6 +275,9 @@ export function createRobot(heavy: boolean) {
     group,
     get awake() {
       return awake > 0.6 && s < STOP - 1.5
+    },
+    poke() {
+      if (glee < 0.3) glee = 1
     },
     /* Its back, for a hand to rest on. */
     top: new Vector3(),
@@ -301,10 +305,13 @@ export function createRobot(heavy: boolean) {
       roadPoint(s, aside, root.position)
       const nose = roadPoint(s + 0.2, aside, there).y - roadPoint(s - 0.2, aside, here).y
       const busy = smooth(0.1, 1, Math.abs(v))
+      glee = Math.max(0, glee - dt / 1.3)
       // it wanders a little as it works
-      const yaw = headingAt(s) + Math.sin(rolled * 2.1) * 0.13 * busy
+      const yaw =
+        headingAt(s) + Math.sin(rolled * 2.1) * 0.13 * busy + smooth(1, 0, glee) * Math.PI * 2
       root.rotation.set(0, yaw, Math.atan2(nose, 0.4), 'YXZ')
-      body.position.y = Math.abs(Math.sin(rolled * 19)) * 0.006 * busy
+      body.position.y =
+        Math.abs(Math.sin(rolled * 19)) * 0.006 * busy + Math.abs(Math.sin(glee * 9)) * 0.07 * glee
       wheels.forEach((w) => (w.rotation.z = -rolled / WHEEL))
       brush.rotation.z = -rolled * 11 - time * 2.4 * awake * busy
 
@@ -322,7 +329,7 @@ export function createRobot(heavy: boolean) {
         'YXZ',
       )
       head.position.y = mix(0.262, 0.3, awake)
-      const wag = parked * awake * Math.sin(time * 7) * 0.4
+      const wag = parked * awake * Math.sin(time * 7) * 0.4 + Math.sin(time * 24) * 0.8 * glee
       const blow = wind.value * gustAt(root.position.x, root.position.z, time)
       antenna.rotation.set(
         wag + Math.sin(time * 5.3) * 0.06 * blow,

@@ -14,7 +14,7 @@ import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useGSAP } from '@gsap/react'
-import { ArrowDown } from 'lucide-react'
+import { ArrowDown, ChevronLeft, ChevronRight, Minus, Plus, Settings } from 'lucide-react'
 import {
   beats,
   chapterOneLabel,
@@ -29,6 +29,7 @@ import { JourneyPaper } from '@/components/journey-paper'
 import { JourneyScale, type ScaleHandle } from '@/components/journey-scale'
 import { holdScroll, jumpTo } from '@/components/journey-smooth-scroll'
 import { checkpoints, type CampName } from '@/lib/journey-checkpoints'
+import { marks } from '@/lib/journey-scale'
 import { CUES, TOTAL } from '@/lib/journey-motion'
 import { progressForT, warp } from '@/lib/journey-pacing'
 import type { JourneyWorld } from '@/lib/journey-3d/world'
@@ -56,6 +57,11 @@ const TODAY = today.at + fadeIn(today) + 0.3 // its words fully up
 const VEIL = 0.4 // seconds for the mist to close; it takes twice that to open
 const TOO_FAR = 9 // seconds of story the reader can be ahead before the mist brings the traveller on
 const RACING = 2.5 // story seconds a second: faster than this, and they would only be left again
+/* where the reader is set down for each stop: the words fully up */
+const STOPS_AT = beats.map((b) => b.at + fadeIn(b) + 0.3)
+const TAP = 6 // pixels a press may stray and still be a tap, not a drag
+const PUSH = 50 // pixels of the wheel that count at once: a mouse sends a hundred, a trackpad a few
+const TURN = Math.PI * 2 // radians the lens goes round him for a drag right across the screen
 const CAMPS = Object.keys(checkpoints) as CampName[]
 const TAG = 88 // half the width of a camp's tag and a little over, in pixels: how near an edge it goes
 const STEPS_SHORT = 0.9 // and how far short of them the traveller is set down, to walk the last of it
@@ -78,6 +84,10 @@ const EMBLEMS: Record<Emblem, string> = {
   badge:
     'M20 3l4.300 3.100 5.300-.1 1.500 5.100 4.400 3-1.800 5 1.800 5-4.400 3-.5 1.700L34 37l-5.300-1.400L25 39l-3.400-7.900L20 32l-1.600-.9L15 39l-3.700-3.400L6 37l3.400-8.200-.5-1.700-4.400-3 1.800-5-1.800-5 4.400-3L10.400 6l5.300.1zM20 12a7 7 0 100 14 7 7 0 000-14z',
 }
+
+/* And the relic itself, as it hangs beside the road (journey-3d/relics.ts). */
+const SUN =
+  'M31.8 18.1L38.5 20.0L31.8 21.9zM29.7 27.0L33.1 33.1L27.0 29.7zM21.9 31.8L20.0 38.5L18.1 31.8zM13.0 29.7L6.9 33.1L10.3 27.0zM8.2 21.9L1.5 20.0L8.2 18.1zM10.3 13.0L6.9 6.9L13.0 10.3zM18.1 8.2L20.0 1.5L21.9 8.2zM27.0 10.3L33.1 6.9L29.7 13.0zM20 7.500a12.500 12.500 0 100 25 12.500 12.500 0 000-25zM20 11a9 9 0 110 18 9 9 0 010-18zM20 14l5 6-5 6-5-6z'
 
 /* The one board, hung at every stop with something new painted on it. */
 function Board({ stop, span, heading }: { stop: Stop; span: Span; heading?: Ref<HTMLElement> }) {
@@ -165,6 +175,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
   const mistRef = useRef<'clear' | 'closing' | 'closed' | 'opening'>('clear')
   const [ready, setReady] = useState(false)
   const [flat, setFlat] = useState(false)
+  const [relic, setRelic] = useState<{ found: number; name: string } | null>(null)
 
   useEffect(() => {
     const root = rootRef.current,
@@ -198,6 +209,7 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         // the mist is the scene's own sky, whatever the weather is doing
         onSky: (colour) => root.style.setProperty('--j3d-sky', colour),
         onCamp,
+        onRelic: (found, name) => setRelic({ found, name }),
       })
       if (gone) return w.dispose()
       world = worldRef.current = w
@@ -219,6 +231,90 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         w.setPointer((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1)
       }
       window.addEventListener('pointermove', move, { passive: true })
+
+      // Ctrl (or Cmd) and the wheel zooms, as does a pinch: a trackpad's arrives as the same thing.
+      // Kept from the browser, which would zoom the page, and from Lenis, which would walk on
+      const stage = canvas.parentElement!
+      const wheel = (e: WheelEvent) => {
+        if (!e.ctrlKey && !e.metaKey) return
+        e.preventDefault()
+        e.stopPropagation()
+        const pixels = e.deltaY * (e.deltaMode ? 30 : 1)
+        w.zoomBy(Math.max(-PUSH, Math.min(PUSH, pixels)) * 0.005)
+      }
+      // two fingers on a phone
+      let apart = 0
+      const pinch = (e: TouchEvent) => {
+        if (e.touches.length !== 2) {
+          apart = 0
+          return
+        }
+        e.preventDefault()
+        const [a, b] = e.touches
+        const now = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+        if (apart) w.zoomBy(((apart - now) / canvas.clientWidth) * 3)
+        apart = now
+      }
+      // and Safari on a Mac, which has events of its own for it
+      let scale = 1
+      const gesture = (e: Event) => {
+        e.preventDefault()
+        const now = (e as Event & { scale: number }).scale
+        if (e.type === 'gesturechange' && !('ontouchstart' in window))
+          w.zoomBy(Math.log(scale / now) * 1.5)
+        scale = now
+      }
+      stage.addEventListener('wheel', wheel, { passive: false })
+      for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const)
+        canvas.addEventListener(type, pinch, { passive: false })
+      for (const type of ['gesturestart', 'gesturechange']) stage.addEventListener(type, gesture)
+      cleanups.push(() => {
+        stage.removeEventListener('wheel', wheel)
+        for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const)
+          canvas.removeEventListener(type, pinch)
+        for (const type of ['gesturestart', 'gesturechange'])
+          stage.removeEventListener(type, gesture)
+      })
+
+      // drag sideways to look around him, all the way if wanted
+      // and a press that goes nowhere touches what is under it
+      let from: { x: number; y: number; last: number; dragged: boolean } | null = null
+      const point = (e: PointerEvent) => {
+        const box = canvas.getBoundingClientRect()
+        return [e.clientX - box.left, e.clientY - box.top] as const
+      }
+      const grab = (e: PointerEvent) => {
+        if (!e.isPrimary || e.button) return
+        from = { x: e.clientX, y: e.clientY, last: e.clientX, dragged: false }
+        w.hold(true)
+        canvas.setPointerCapture(e.pointerId)
+      }
+      const swing = (e: PointerEvent) => {
+        if (!from) {
+          if (e.pointerType === 'mouse')
+            canvas.style.cursor = w.canTouch(...point(e)) ? 'pointer' : ''
+          return
+        }
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > TAP) from.dragged = true
+        if (!from.dragged) return
+        w.turnBy(((from.last - e.clientX) / canvas.clientWidth) * TURN)
+        from.last = e.clientX
+      }
+      const release = (e: PointerEvent) => {
+        if (from && !from.dragged && e.type === 'pointerup') w.touch(...point(e))
+        from = null
+        w.hold(false)
+      }
+      canvas.addEventListener('pointerdown', grab)
+      canvas.addEventListener('pointermove', swing)
+      canvas.addEventListener('pointerup', release)
+      canvas.addEventListener('pointercancel', release)
+      cleanups.push(() => {
+        canvas.removeEventListener('pointerdown', grab)
+        canvas.removeEventListener('pointermove', swing)
+        canvas.removeEventListener('pointerup', release)
+        canvas.removeEventListener('pointercancel', release)
+      })
 
       w.settle(reader.current)
       await w.prepare()
@@ -355,6 +451,16 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
     todayRef.current?.focus({ preventScroll: true })
   }
 
+  const travel = (step: 1 | -1) => {
+    const trigger = triggerRef.current
+    if (!trigger) return
+    const T = reader.current
+    const next =
+      step > 0 ? STOPS_AT.find((s) => s > T + 0.2) : STOPS_AT.findLast((s) => s < T - 0.2)
+    if (next !== undefined)
+      jumpTo(trigger.start + progressForT(next) * (trigger.end - trigger.start))
+  }
+
   /* While a paper is open the page stays where it is, and the scene waits behind it. */
   const openPaper = (name: CampName) => {
     paperRefs.current[name]?.showModal()
@@ -382,6 +488,85 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
         <button ref={skipRef} type="button" className="j3d-skip" onClick={skipToToday}>
           Skip to today <ArrowDown size={15} aria-hidden="true" />
         </button>
+        {ready && (
+          <>
+            <button
+              type="button"
+              className="j3d-gear"
+              aria-label="Settings and controls"
+              popoverTarget="journey-controls"
+            >
+              <Settings size={20} aria-hidden="true" />
+            </button>
+            {/* a native popover: Escape or a press anywhere else puts it away */}
+            <div
+              id="journey-controls"
+              className="j3d-controls"
+              popover="auto"
+              role="dialog"
+              aria-label="Settings and controls"
+            >
+              <h2>Controls</h2>
+              <div>
+                <span>Walk</span>
+                <button type="button" aria-label="Previous stop" onClick={() => travel(-1)}>
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <button type="button" aria-label="Next stop" onClick={() => travel(1)}>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <div>
+                <span>Zoom</span>
+                <button
+                  type="button"
+                  aria-label="Zoom out"
+                  onClick={() => worldRef.current?.zoomBy(0.34)}
+                >
+                  <Minus size={18} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Zoom in"
+                  onClick={() => worldRef.current?.zoomBy(-0.34)}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <ul className="j3d-by-mouse">
+                <li>Scroll to walk</li>
+                <li>Ctrl + scroll to zoom</li>
+                <li>Drag to look around</li>
+              </ul>
+              <ul className="j3d-by-touch">
+                <li>Swipe up to walk</li>
+                <li>Pinch to zoom</li>
+                <li>Swipe sideways to look around</li>
+              </ul>
+            </div>
+          </>
+        )}
+        {/* always there, so that what is put in it is read out */}
+        <div className="j3d-award" role="status">
+          {relic && (
+            <p
+              key={relic.found}
+              onAnimationEnd={(e) => e.target === e.currentTarget && setRelic(null)}
+            >
+              <svg viewBox="0 0 40 40" aria-hidden="true">
+                <path d={SUN} fillRule="evenodd" />
+              </svg>
+              <span>
+                <b>
+                  {relic.found === marks.length
+                    ? 'All relics achieved'
+                    : `Relic ${relic.found} achieved`}
+                </b>
+                {relic.name}
+              </span>
+            </p>
+          )}
+        </div>
         {CAMPS.map((name) => (
           <button
             key={name}
@@ -392,6 +577,8 @@ export function Journey3dScene({ flatIntro }: { flatIntro: ReactNode }) {
             className="j3d-camp"
             data-camp={name}
             aria-haspopup="dialog"
+            onPointerEnter={() => worldRef.current?.stir(name)}
+            onFocus={() => worldRef.current?.stir(name)}
             onClick={() => openPaper(name)}
           >
             <span>

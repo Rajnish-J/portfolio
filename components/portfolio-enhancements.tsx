@@ -47,7 +47,7 @@ export const socialLinks = [
   ['X', 'https://x.com/RAJNISH65432447', 'x', Send],
 ] as const
 
-const PHRASES = ['agentic tools.', 'AI systems.', 'useful products.']
+const PHRASES = ['agentic tools.', 'AI systems.', 'real products.']
 
 function InstagramMark() {
   return (
@@ -287,8 +287,8 @@ export function Toolkit() {
 
 export function FloatingRole() {
   return (
-    <div className="floating-role" aria-label="AI Engineer">
-      <span className="status-dot" /> AI Engineer
+    <div className="floating-role" aria-label="Software Engineer">
+      <span className="status-dot" /> Software Engineer
     </div>
   )
 }
