@@ -14,4 +14,6 @@ pip install numpy pillow
 python3 build.py /tmp/makehuman /tmp/package/assets ../../public/journey/traveller
 ```
 
+`build.py` ends by running `lighten.mjs` (it needs the site's `node_modules`), which packs the model and makes a second one for phones in `s/`: under half the triangles, chosen by three's copy of meshoptimizer, with the pictures at half size. How much of each part phones keep is `KEEP`. After changing it, look at his ears, collar and hems. If the way the file is packed changes, change `unpack` in `lib/journey-3d/person.ts` too.
+
 His age, build and descent are at the top of `build.py` and `shape.py`; his skin's colour is `warm`. Clothes are saved without colour and dyed on the site from `palette.ts`.

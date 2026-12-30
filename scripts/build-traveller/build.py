@@ -2,7 +2,9 @@
 
 import json
 import os
+import subprocess
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageFilter
@@ -200,7 +202,15 @@ for name, pick in (('shirt', ~legs), ('trousers', legs)):
     add_part(name, suit['faces'][pick], suit['face_uvs'][pick], suit['uvs'], fitted['suit'], suit_shade, w, cover)
 
 add('jacket', field['faces'][coat], field['face_uvs'][coat], field['uvs'], fitted['field'], src.carried(field))
-add('shoes', shoes['faces'], shoes['face_uvs'], shoes['uvs'], fitted['shoes'], src.carried(shoes), reach(fitted['shoes']['man']))
+# shoes, and socks without the part inside them, which would show through the leather. The toes are
+# beyond the ankle, or the site would take them for sock and hide them under long trousers
+piece = islands(len(shoes['refs']), shoes['faces'])
+high = site(fitted['shoes']['man'], 'man')[:, 1][shoes['faces']]
+sock = np.array([high[piece == k].max() > 0.15 for k in piece])
+shod = ~(sock & (high.min(1) < 0.062))
+down = reach(fitted['shoes']['man'])
+down[down < -0.5] = 1.2
+add('shoes', shoes['faces'][shod], shoes['face_uvs'][shod], shoes['uvs'], fitted['shoes'], src.carried(shoes), down)
 
 
 def strap(k, side):
@@ -319,16 +329,23 @@ head = {
 }
 raw = json.dumps(head, separators=(',', ':')).encode()
 raw += b' ' * (-len(raw) % 4)
-with open(f'{out}/traveller.bin', 'wb') as f:
-    f.write(len(raw).to_bytes(4, 'little') + raw + b''.join(blocks))
-print('model', os.path.getsize(f'{out}/traveller.bin') // 1024, 'KB')
+with tempfile.TemporaryDirectory() as aside:
+    with open(f'{aside}/model.raw', 'wb') as f:
+        f.write(len(raw).to_bytes(4, 'little') + raw + b''.join(blocks))
+    # packed small, and again with fewer triangles for phones
+    here = os.path.dirname(os.path.abspath(__file__))
+    subprocess.run(['node', f'{here}/lighten.mjs', f'{aside}/model.raw', os.path.abspath(out)], check=True)
 
 # ---------- pictures ----------
 tex = lambda n: Image.open(f'{assets}/textures/{n}')
 
 
-def save(im, name, size, quality=82):
-    im.resize((size, size), Image.LANCZOS).save(f'{out}/{name}.webp', quality=quality, method=6)
+def save(im, name, size, quality=82, small=None):
+    """Once whole and once for phones, at half the size unless `small` says otherwise (0: not at all)."""
+    small = size // 2 if small is None else small
+    for where, wide in ((out, size), (f'{out}/s', small)):
+        if wide:
+            im.resize((wide, wide), Image.LANCZOS).save(f'{where}/{name}.webp', quality=quality, method=6)
 
 
 def pale(im, keep=0.0, level=0.86):
@@ -353,9 +370,10 @@ save(pale(tex('outfit_male_casualsuit05.jpg')), 'jacket', 1024)
 save(pale(tex('outfit_fedora01.jpg'), level=0.8), 'hat', 512)
 save(tex('outfit_shoes01.jpg').convert('RGB'), 'shoes', 512)
 for n, name, size in (('male_casualsuit01', 'suit', 1024), ('male_casualsuit05', 'jacket', 1024), ('shoes01', 'shoes', 512), ('fedora01', 'hat', 512)):
-    save(tex(f'outfit_{n}_normal.jpg').convert('RGB'), name + '-n', size, 86)
-save(tex('hair_short01.png').convert('RGBA'), 'hair', 512, 80)
+    save(tex(f'outfit_{n}_normal.jpg').convert('RGB'), name + '-n', size, 86, None if size > 512 else 0)
+save(tex('hair_short01.png').convert('RGBA'), 'hair', 512, 80, 384)
 save(tex('eyebrows_eyebrow001.png').convert('RGBA'), 'brows', 256)
 save(tex('eyelashes_eyelashes01.png').convert('RGBA'), 'lashes', 256)
 save(tex('eyes_darkbrown.png').convert('RGB'), 'eyes', 256, 88)
-print('all', sum(os.path.getsize(f'{out}/{f}') for f in os.listdir(out)) // 1024, 'KB')
+for where in (out, f'{out}/s'):
+    print(where, sum(f.stat().st_size for f in os.scandir(where) if f.is_file()) // 1024, 'KB')

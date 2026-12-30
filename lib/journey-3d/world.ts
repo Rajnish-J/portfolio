@@ -170,7 +170,7 @@ export async function createJourneyWorld(
   const bridge = createBridge(shared.time)
   await pause()
   // without his model he is still himself, only plainer
-  const traveller = createTraveller(await createPerson().catch(() => null))
+  const traveller = createTraveller(await createPerson(heavy).catch(() => null))
   await pause()
   const robot = createRobot(heavy)
   await pause()

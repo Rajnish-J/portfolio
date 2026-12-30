@@ -18,6 +18,7 @@ import {
   LinearFilter,
   LinearMipmapLinearFilter,
   Matrix4,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   Quaternion,
@@ -59,6 +60,7 @@ type Part = { name: Name; vertices: number; indices: number } & Record<
 type Head = {
   reach: number
   middle: number
+  size: number // of everything, unpacked
   parts: Part[]
   bones: string[]
   rest: Record<Kind, number[][]>
@@ -79,8 +81,51 @@ export type Pose = {
 }
 export type Person = Awaited<ReturnType<typeof createPerson>>
 
-async function picture(name: string, colour: boolean) {
-  const texture = new Texture(await bitmap(`${FROM}${name}.webp`))
+/* Opens what scripts/build-traveller/lighten.mjs packed: every number is a step from the vertex
+   before, channel by channel, low bytes first. */
+const BLOCKS = [
+  ['man', 3, Int16Array],
+  ['boy', 3, Int16Array],
+  ['manNormal', 3, Int8Array],
+  ['boyNormal', 3, Int8Array],
+  ['uv', 2, Uint16Array],
+  ['bones', 4, Uint8Array],
+  ['share', 4, Uint8Array],
+  ['along', 1, Int8Array],
+  ['index', 1, Uint16Array],
+] as const
+type Numbers = new (from: ArrayBuffer, at: number, length: number) => Int16Array | Uint16Array
+async function unpack(file: string) {
+  const response = await fetch(file)
+  if (!response.ok || !response.body) throw new Error(`${file}: ${response.status}`)
+  const open = response.body.pipeThrough(new DecompressionStream('deflate'))
+  const packed = await new Response(open).arrayBuffer()
+  const length = new DataView(packed).getUint32(0, true)
+  const head: Head = JSON.parse(new TextDecoder().decode(new Uint8Array(packed, 4, length)))
+  const raw = new ArrayBuffer(head.size)
+  const bytes = new Uint8Array(packed)
+  let from = 4 + length
+  for (const part of head.parts)
+    for (const [key, each, Kind] of BLOCKS) {
+      const n = key === 'index' ? part.indices : part.vertices,
+        all = n * each
+      const a = new (Kind as Numbers)(raw, part[key], all)
+      const wide = Kind.BYTES_PER_ELEMENT === 2
+      const man = key === 'boy' ? new Int16Array(raw, part.man, all) : null
+      for (let c = 0, k = from; c < each; c++) {
+        let v = 0
+        for (let i = c; i < all; i += each, k++) {
+          v += wide ? bytes[k] | (bytes[k + all] << 8) : bytes[k]
+          a[i] = man ? v + man[i] : v // too large a number wraps round to the right one
+        }
+      }
+      from += all * Kind.BYTES_PER_ELEMENT
+    }
+  return { head, raw }
+}
+
+async function picture(from: string, name: string, colour: boolean) {
+  const texture = new Texture(await bitmap(`${from}${name}.webp`))
   texture.flipY = false
   texture.colorSpace = colour ? SRGBColorSpace : NoColorSpace
   texture.wrapS = texture.wrapT = RepeatWrapping
@@ -91,23 +136,17 @@ async function picture(name: string, colour: boolean) {
   return texture
 }
 
-export async function createPerson() {
-  const file = fetch(`${FROM}traveller.bin`).then((r) => {
-    if (!r.ok) throw new Error(`traveller.bin: ${r.status}`)
-    return r.arrayBuffer()
-  })
+/* Phones (`heavy` false) get fewer triangles, smaller pictures and simpler cloth. */
+export async function createPerson(heavy: boolean) {
+  const from = heavy ? FROM : `${FROM}s/`
   const PLAIN = ['skin', 'suit', 'jacket', 'shoes', 'hat', 'hair', 'brows', 'lashes', 'eyes']
-  const RAISED = ['suit-n', 'jacket-n', 'shoes-n', 'hat-n']
-  const [raw, ...pictures] = await Promise.all([
-    file,
-    ...PLAIN.map((n) => picture(n, true)),
-    ...RAISED.map((n) => picture(n, false)),
+  const RAISED = heavy ? ['suit-n', 'jacket-n', 'shoes-n', 'hat-n'] : ['suit-n', 'jacket-n']
+  const [{ head, raw }, ...pictures] = await Promise.all([
+    unpack(`${from}traveller.bin`),
+    ...PLAIN.map((n) => picture(from, n, true)),
+    ...RAISED.map((n) => picture(from, n, false)),
   ])
   const map = Object.fromEntries([...PLAIN, ...RAISED].map((n, i) => [n, pictures[i]]))
-
-  const length = new DataView(raw).getUint32(0, true)
-  const head: Head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, length)))
-  const base = 4 + length
 
   /* ---------- materials ---------- */
   const edge = {
@@ -117,7 +156,9 @@ export async function createPerson() {
     hat: { value: 0 },
   }
   const cloth = (name: string, roughness: number) =>
-    new MeshStandardMaterial({ map: map[name], normalMap: map[`${name}-n`], roughness })
+    heavy
+      ? new MeshStandardMaterial({ map: map[name], normalMap: map[`${name}-n`], roughness })
+      : new MeshLambertMaterial({ map: map[name], normalMap: map[`${name}-n`] ?? null })
   const hairy = (name: string) =>
     new MeshStandardMaterial({
       map: map[name],
@@ -127,7 +168,7 @@ export async function createPerson() {
       side: DoubleSide,
     })
   const skin = () => new MeshStandardMaterial({ map: map.skin, roughness: 0.58 })
-  const material: Record<Name, MeshStandardMaterial> = {
+  const material: Record<Name, MeshStandardMaterial | MeshLambertMaterial> = {
     skin: skin(),
     shins: skin(),
     arms: skin(),
@@ -228,17 +269,17 @@ export async function createPerson() {
     const set = (name: string, a: BufferAttribute) => geometry.setAttribute(name, a)
     set('position', new BufferAttribute(new Float32Array(n * 3), 3))
     set('normal', new BufferAttribute(new Float32Array(n * 3), 3))
-    set('uv', new BufferAttribute(new Uint16Array(raw, base + part.uv, n * 2), 2, true))
-    set('skinIndex', new BufferAttribute(new Uint8Array(raw, base + part.bones, n * 4), 4))
-    set('skinWeight', new BufferAttribute(new Uint8Array(raw, base + part.share, n * 4), 4, true))
+    set('uv', new BufferAttribute(new Uint16Array(raw, part.uv, n * 2), 2, true))
+    set('skinIndex', new BufferAttribute(new Uint8Array(raw, part.bones, n * 4), 4))
+    set('skinWeight', new BufferAttribute(new Uint8Array(raw, part.share, n * 4), 4, true))
     set(
       'along',
       new BufferAttribute(
-        Float32Array.from(new Int8Array(raw, base + part.along, n), (v) => v / 80),
+        Float32Array.from(new Int8Array(raw, part.along, n), (v) => v / 80),
         1,
       ),
     )
-    geometry.setIndex(new BufferAttribute(new Uint16Array(raw, base + part.index, part.indices), 1))
+    geometry.setIndex(new BufferAttribute(new Uint16Array(raw, part.index, part.indices), 1))
     const one = new SkinnedMesh(geometry, material[part.name])
     one.castShadow = !['eyes', 'brows', 'lashes'].includes(part.name)
     one.receiveShadow = true
@@ -275,8 +316,8 @@ export async function createPerson() {
     })
     for (const { geometry, part } of grown) {
       const n = part.vertices * 3
-      const at = (kind: Kind) => new Int16Array(raw, base + part[kind], n),
-        way = (kind: Kind) => new Int8Array(raw, base + part[`${kind}Normal`], n)
+      const at = (kind: Kind) => new Int16Array(raw, part[kind], n),
+        way = (kind: Kind) => new Int8Array(raw, part[`${kind}Normal`], n)
       const a = at('man'),
         b = at('boy'),
         c = way('man'),
