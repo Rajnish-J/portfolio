@@ -7,6 +7,7 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/work', destination: '/builds', permanent: true },
+      { source: '/builds/useapiguard', destination: '/builds', permanent: true },
       { source: '/projects/:slug', destination: '/builds/:slug', permanent: true },
     ]
   },

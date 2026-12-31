@@ -3,36 +3,30 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
-import type { Project } from '@/lib/portfolio-data'
+import type { ProjectCard } from '@/lib/projects'
+import { WorkTabs, type WorkFilterValue } from '@/components/work-tabs'
 
-export function HomeWorkFilter({ projects }: { projects: Project[] }) {
-  const [filter, setFilter] = useState<'all' | 'personal' | 'professional'>('all')
+export function HomeWorkFilter({ projects }: { projects: ProjectCard[] }) {
+  const [filter, setFilter] = useState<WorkFilterValue>('all')
   const visible = projects.filter((project) => filter === 'all' || project.category === filter)
   return (
     <>
-      <div className="work-tabs" role="tablist" aria-label="Filter work">
-        {(['all', 'personal', 'professional'] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={filter === item}
-            className={filter === item ? 'active' : ''}
-            onClick={() => setFilter(item)}
-          >
-            {item === 'all' ? 'All work' : item === 'personal' ? 'Personal Builds' : 'Office Work'}
-          </button>
-        ))}
-      </div>
+      <WorkTabs value={filter} onChange={setFilter} allLabel="All work" />
       <div className="home-work-scroll">
         <div className="project-list">
-          {visible.map((project) => (
+          {visible.map((project, index) => (
             <a className="project-row" key={project.slug} href={`/builds/${project.slug}`}>
-              <span className="project-number">{project.number}</span>
+              <span className="project-number">{String(index + 1).padStart(2, '0')}</span>
               <div className="project-main">
                 <p className="project-kind">{project.kind}</p>
                 <h3>{project.title}</h3>
                 <p>{project.summary}</p>
+                {project.family.length > 0 && (
+                  <p className="project-family">
+                    Includes{' '}
+                    {project.family.map((member) => member.title.split(' — ')[0]).join(' · ')}
+                  </p>
+                )}
                 <div className="tag-list">
                   {project.stack.map((tag) => (
                     <span key={tag}>{tag}</span>
