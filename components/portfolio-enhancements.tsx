@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { contactInfo } from '@/lib/portfolio-data'
 import SkillDots from '@/components/skill-dots'
+import { ToolBadge } from '@/components/tool-badge'
 
 export const socialLinks = [
   ['LinkedIn', contactInfo.linkedinUrl],
@@ -141,15 +142,6 @@ export function TypewriterHeadline() {
 
 const TIERS = { 3: 'core', 2: 'working', 1: 'familiar' } as const
 
-/* `image` is a file in public/toolkit: the tool's own logo, or a drawing where it has none. */
-function SkillBadge({ image }: { image: string }) {
-  return (
-    <span className="tool-badge">
-      <img src={`/toolkit/${image}.svg`} alt="" width={22} height={22} loading="lazy" />
-    </span>
-  )
-}
-
 export function Toolkit() {
   const groups = [
     [
@@ -263,7 +255,7 @@ export function Toolkit() {
             <div className="tool-pills">
               {items.map(([item, tier, image]) => (
                 <span key={item} title={`${item} — ${TIERS[tier]}`}>
-                  <SkillBadge image={image} />
+                  <ToolBadge image={image} />
                   <span className="tool-name">{item}</span>
                   <SkillDots level={tier} />
                 </span>

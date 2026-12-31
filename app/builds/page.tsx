@@ -3,12 +3,12 @@ import { ArrowUpRight } from 'lucide-react'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
 import { BackLink } from '@/components/back-link'
-import { projects } from '@/lib/portfolio-data'
+import { mainProjects, toCard } from '@/lib/projects'
 import { WorkFilter } from '@/components/work-filter'
 
 export const metadata = {
   title: 'Builds — Rajnish J',
-  description: 'Detailed case studies and contributions from Rajnish J.',
+  description: 'Platforms and products built by Rajnish J, at work and independently.',
 }
 
 export default function BuildsPage() {
@@ -29,7 +29,7 @@ export default function BuildsPage() {
         </p>
       </section>
       <section className="section-wrap">
-        <WorkFilter projects={projects} />
+        <WorkFilter projects={mainProjects.map(toCard)} />
       </section>
       <SiteFooter>
         <Link href="/journey">

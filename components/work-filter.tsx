@@ -3,32 +3,16 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight } from 'lucide-react'
-import type { Project } from '@/lib/portfolio-data'
+import type { ProjectCard } from '@/lib/projects'
 import { TracingBeam } from '@/components/ui/tracing-beam'
+import { WorkTabs, type WorkFilterValue } from '@/components/work-tabs'
 
-export function WorkFilter({ projects }: { projects: Project[] }) {
-  const [filter, setFilter] = useState<'all' | 'personal' | 'professional'>('all')
+export function WorkFilter({ projects }: { projects: ProjectCard[] }) {
+  const [filter, setFilter] = useState<WorkFilterValue>('all')
   const visible = projects.filter((project) => filter === 'all' || project.category === filter)
   return (
     <>
-      <div className="work-tabs" role="tablist" aria-label="Filter work">
-        {(['all', 'personal', 'professional'] as const).map((item) => (
-          <button
-            key={item}
-            type="button"
-            role="tab"
-            aria-selected={filter === item}
-            className={filter === item ? 'active' : ''}
-            onClick={() => setFilter(item)}
-          >
-            {item === 'all'
-              ? 'All builds'
-              : item === 'personal'
-                ? 'Personal Builds'
-                : 'Office Work'}
-          </button>
-        ))}
-      </div>
+      <WorkTabs value={filter} onChange={setFilter} allLabel="All builds" />
       <TracingBeam className="max-w-none">
         <div className="case-list">
           {visible.map((project) => (
@@ -36,31 +20,41 @@ export function WorkFilter({ projects }: { projects: Project[] }) {
               <div className="case-index">{project.number}</div>
               <div className="case-content">
                 <p className="project-kind">{project.kind}</p>
-                <h2>{project.title}</h2>
+                <h2>
+                  <Link href={`/builds/${project.slug}`}>{project.title}</Link>
+                </h2>
+                <p className="case-meta">
+                  {project.timeline && <span>{project.timeline}</span>}
+                  {project.role && <span>{project.role}</span>}
+                </p>
                 <p className="case-summary">{project.summary}</p>
-                <div className="case-columns">
-                  <div>
-                    <p className="eyebrow">Overview</p>
-                    <p>{project.overview}</p>
-                  </div>
-                  <div>
-                    <p className="eyebrow">My contribution</p>
+                <Link
+                  className="text-link"
+                  href={`/builds/${project.slug}`}
+                  aria-label={`Open build: ${project.title}`}
+                >
+                  Open build <ArrowUpRight size={15} />
+                </Link>
+                {project.family.length > 0 && (
+                  <div className="case-family">
+                    <p className="eyebrow">Products in this family</p>
                     <ul>
-                      {project.contributions.map((item) => (
-                        <li key={item}>{item}</li>
+                      {project.family.map((member) => (
+                        <li key={member.slug} id={member.slug}>
+                          <Link href={`/builds/${member.slug}`}>
+                            <strong>{member.title}</strong>
+                            <span>
+                              {[member.kind.replace('Office work — ', ''), member.timeline]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                            <ArrowUpRight size={15} aria-hidden="true" />
+                          </Link>
+                        </li>
                       ))}
                     </ul>
                   </div>
-                </div>
-                <div className="case-bottom">
-                  <p>
-                    <strong>Outcome</strong>
-                    {project.impact}
-                  </p>
-                  <Link className="text-link" href={`/builds/${project.slug}`}>
-                    Open build <ArrowUpRight size={15} />
-                  </Link>
-                </div>
+                )}
               </div>
             </article>
           ))}

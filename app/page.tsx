@@ -9,7 +9,8 @@ import { FloatingRole, Toolkit, TypewriterHeadline } from '@/components/portfoli
 import { HomeWorkFilter } from '@/components/home-work-filter'
 import { GithubStatGrid } from '@/components/github-stat-grid'
 import { RecentRepos } from '@/components/recent-repos'
-import { projects, journey, achievements, certifications, contactInfo } from '@/lib/portfolio-data'
+import { journey, achievements, certifications, contactInfo } from '@/lib/portfolio-data'
+import { homeProjects, toCard } from '@/lib/projects'
 import { getGithubDashboard } from '@/lib/github'
 
 export default async function Page() {
@@ -89,7 +90,7 @@ export default async function Page() {
             engineering that holds up under pressure.
           </p>
         </div>
-        <HomeWorkFilter projects={projects} />
+        <HomeWorkFilter projects={homeProjects.map(toCard)} />
       </section>
 
       <section className="status-band">

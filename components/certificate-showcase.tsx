@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { ArrowUpRight, X } from 'lucide-react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react'
 import type { Certification } from '@/lib/portfolio-data'
+import { useCurrentSection } from '@/components/use-current-section'
 
 function facts(certificate: Certification) {
   const { started, completed, expires, score, credentialId } = certificate
@@ -16,42 +17,9 @@ function facts(certificate: Certification) {
   ].filter((fact): fact is [string, string] => Boolean(fact[1]))
 }
 
-/* The entry being read: the last one whose top has passed the upper part of the screen. */
-function useCurrent(ids: string[]) {
-  const [current, setCurrent] = useState(ids[0])
-  useEffect(() => {
-    let frame = 0
-    const read = () => {
-      frame = 0
-      const root = document.documentElement
-      if (scrollY > 0 && scrollY + innerHeight >= root.scrollHeight - 2) {
-        setCurrent(ids[ids.length - 1])
-        return
-      }
-      const passed = ids.filter(
-        (id) =>
-          (document.getElementById(id)?.getBoundingClientRect().top ?? 1e9) < innerHeight * 0.3,
-      )
-      setCurrent(passed[passed.length - 1] ?? ids[0])
-    }
-    const onScroll = () => {
-      frame ||= requestAnimationFrame(read)
-    }
-    onScroll()
-    addEventListener('scroll', onScroll, { passive: true })
-    addEventListener('resize', onScroll)
-    return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('scroll', onScroll)
-      removeEventListener('resize', onScroll)
-    }
-  }, [ids])
-  return current
-}
-
 function CertificateIndex({ certificates }: { certificates: Certification[] }) {
   const [ids] = useState(() => certificates.map((certificate) => certificate.id))
-  const current = useCurrent(ids)
+  const [current] = useCurrentSection(ids)
   const listRef = useRef<HTMLOListElement>(null)
 
   // on narrow screens the list is a row that scrolls sideways: keep the current chip in it
